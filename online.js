@@ -68,9 +68,27 @@
   const fail = (el, t) => { if (el) { el.textContent = t; el.style.color = ""; } };
 
   /* ---------- network ---------- */
+  // PeerJS loads only when phones mode is used, with a second CDN as fallback.
+  let peerLoading = null;
+  function loadPeer() {
+    if (window.Peer) return Promise.resolve();
+    if (peerLoading) return peerLoading;
+    const srcs = ["https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js", "https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"];
+    const tryOne = (i) => new Promise((ok, no) => {
+      if (i >= srcs.length) return no();
+      const s = document.createElement("script"); s.src = srcs[i]; s.async = true;
+      const t = setTimeout(() => { s.onload = s.onerror = null; tryOne(i + 1).then(ok, no); }, 8000);
+      s.onload = () => { clearTimeout(t); window.Peer ? ok() : tryOne(i + 1).then(ok, no); };
+      s.onerror = () => { clearTimeout(t); tryOne(i + 1).then(ok, no); };
+      document.head.append(s);
+    });
+    peerLoading = tryOne(0).catch(() => { peerLoading = null; throw new Error("peer"); });
+    return peerLoading;
+  }
+  const withPeer = (err, fn) => { say(err, "جاري تجهيز الاتصال..."); loadPeer().then(fn, () => fail(err, "ما قدرت أحمّل نظام الاتصال. تأكد من الإنترنت وجرّب مرة ثانية.")); };
   function createRoom(err, tries) {
     tries = tries || 0;
-    if (!window.Peer) return fail(err, "ما قدرت أحمّل نظام الاتصال. تأكد من الإنترنت وحدّث الصفحة.");
+    if (!window.Peer) return withPeer(err, () => createRoom(err, tries));
     const code = Array.from({ length: 4 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[(Math.random() * 24) | 0]).join("");
     say(err, "جاري تجهيز الغرفة...");
     peer = new Peer(PREFIX + code, { debug: 0 });
@@ -90,7 +108,7 @@
     peer.on("disconnected", () => { try { peer.reconnect(); } catch (e) { /* ignore */ } });
   }
   function joinRoom(code, err) {
-    if (!window.Peer) return fail(err, "ما قدرت أحمّل نظام الاتصال. تأكد من الإنترنت وحدّث الصفحة.");
+    if (!window.Peer) return withPeer(err, () => joinRoom(code, err));
     say(err, "جاري الاتصال بالغرفة...");
     peer = new Peer({ debug: 0 });
     const giveUp = setTimeout(() => { if (!V) { fail(err, "ما قدرت أتصل. تأكد من الرمز وإن صاحب الغرفة فاتح الصفحة."); try { peer.destroy(); } catch (e) { /* */ } } }, 15000);
