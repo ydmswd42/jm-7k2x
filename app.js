@@ -26,6 +26,10 @@
     .replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
     .replace(/(^|\s)ال/g, "$1").replace(/\s+/g, "").toLowerCase();
 
+  /* answer lists may hold aliases: "بايثون|python" */
+  const disp = (x) => String(x || "").split("|")[0];
+  const aliasHit = (item, v) => String(item).split("|").some((al) => { const n = norm(al); return n === v || (v.length >= 3 && n.length >= 3 && (n.includes(v) || v.includes(n))); });
+
   const store = {
     get(k, d) { try { const v = localStorage.getItem("jamaa:" + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
     set(k, v) { try { localStorage.setItem("jamaa:" + k, JSON.stringify(v)); } catch (e) { /* storage blocked */ } }
@@ -38,7 +42,7 @@
     sel: new Set(store.get("sel", ["ksa_football", "movies", "geography", "food", "riddles", "saudi", "animals", "oldies"])),
     custom: store.get("custom", []),
     sound: store.get("sound", true),
-    used: new Set(),
+    used: new Set(store.get("used", [])),
     turn: null
   };
   const save = () => { store.set("teams", S.teams); store.set("sel", [...S.sel]); store.set("custom", S.custom); store.set("sound", S.sound); };
@@ -55,7 +59,7 @@
   }
   function pool(ids) {
     const out = [];
-    ids.forEach((id) => catQs(id).forEach((x, i) => out.push({ id: id + ":" + i, cat: id, level: x[0], q: x[1], a: x[2] })));
+    ids.forEach((id) => catQs(id).forEach((x, i) => out.push({ id: id + ":" + i, cat: id, level: x[0], q: x[1], a: x[2], w: Array.isArray(x[3]) ? x[3] : null })));
     return out;
   }
   function drawQ(ids, level, exclude) {
@@ -66,7 +70,7 @@
       (x) => x.level === level,
       () => true
     ];
-    for (const f of tries) { const c = p.filter(f); if (c.length) { const q = pick(c); S.used.add(q.id); return q; } }
+    for (const f of tries) { const c = p.filter(f); if (c.length) { const q = pick(c); S.used.add(q.id); store.set("used", [...S.used].slice(-2000)); return q; } }
     return null;
   }
   /* سؤال بأربع خيارات */
@@ -75,7 +79,7 @@
     if (!q) return null;
     const [cat, idx] = q.id.split(":");
     if (cat === "didyouknow" || /^صح ولا خطأ/.test(q.q)) return { q: q.q, a: q.a, opts: ["صح", "خطأ"], ci: /^صح/.test(q.a) ? 0 : 1, cat };
-    let wrong = (window.OPTS && OPTS[cat] && OPTS[cat][+idx]) || null;
+    let wrong = q.w || (window.OPTS && OPTS[cat] && OPTS[cat][+idx]) || null;
     if (!wrong) {
       const sameCat = catQs(cat).map((x) => x[2]).filter((a) => a !== q.a);
       wrong = shuffle(sameCat.length >= 3 ? sameCat : [...sameCat, ...shuffle(allAnswers()).filter((a) => a !== q.a)]).slice(0, 3);
@@ -313,7 +317,7 @@
   $("#catAll").onclick = () => { allCats().forEach((c) => S.sel.add(c.id)); save(); renderCats(); };
   $("#catNone").onclick = () => { S.sel.clear(); save(); renderCats(); };
   $("#catRandom").onclick = () => { S.sel = new Set(shuffle(allCats().filter((c) => catQs(c.id).length).map((c) => c.id)).slice(0, 6)); save(); renderCats(); };
-  $("#resetScores").onclick = () => { S.teams.forEach((t) => (t.score = 0)); S.used.clear(); save(); renderScores(); toast("رجعت النقاط صفر"); };
+  $("#resetScores").onclick = () => { S.teams.forEach((t) => (t.score = 0)); S.used.clear(); store.set("used", []); save(); renderScores(); toast("رجعت النقاط صفر"); };
 
   function editCustom(id) {
     const existing = S.custom.find((c) => c.id === id);
@@ -560,7 +564,7 @@
       for (let i = 0; i < 10; i++) {
         const s = st.slots[i];
         if (s) slots.append(h("div", { class: "slot filled", style: `--c:${tc(s.team)}` }, h("i", {}, i + 1), s.text));
-        else if (st.revealed && known[rk]) slots.append(h("div", { class: "slot revealed" }, h("i", {}, i + 1), known[rk++]));
+        else if (st.revealed && known[rk]) slots.append(h("div", { class: "slot revealed" }, h("i", {}, i + 1), disp(known[rk++])));
         else slots.append(h("div", { class: "slot" }, h("i", {}, i + 1)));
       }
       const left = h("div", {}, h("p", { class: "muted", style: "font-weight:600" }, "اذكروا 10 من:"), h("h2", { class: "ten-topic" }, st.t.t), slots);
@@ -580,12 +584,12 @@
           hint.className = "hint"; hint.textContent = "";
           if (v.length < 2) return;
           if (st.slots.some((s) => norm(s.text) === v)) { hint.className = "hint warn"; hint.textContent = "مكررة، انقالت قبل"; return; }
-          const m = st.t.a.find((a) => { const n = norm(a); return n === v || (v.length >= 3 && (n.includes(v) || v.includes(n))); });
-          if (m) { hint.className = "hint ok"; hint.textContent = "موجودة في القائمة: " + m; }
+          const m = st.t.a.find((a) => aliasHit(a, v));
+          if (m) { hint.className = "hint ok"; hint.textContent = "موجودة في القائمة: " + disp(m); }
           else if (st.t.strict) { hint.className = "hint warn"; hint.textContent = "مو موجودة في القائمة"; }
         };
         panel.append(h("div", { class: "field" }, h("label", { for: "ten-answer" }, st.phase === "steal" ? "إجابة السرقة (وحدة بس)" : "الإجابة"), inp, hint));
-        const matchKey = () => { const v = norm(inp.value); return st.t.a.find((a) => { const n = norm(a); return n === v || (v.length >= 3 && (n.includes(v) || v.includes(n))); }); };
+        const matchKey = () => { const v = norm(inp.value); return st.t.a.find((a) => aliasHit(a, v)); };
         panel.append(h("div", { class: "q-row" },
           h("button", { class: "btn btn-good", type: "button", onclick: () => correct(inp.value.trim(), matchKey()) }, "صح ✓"),
           h("button", { class: "btn btn-bad", type: "button", onclick: wrong }, "غلط ✕")));
@@ -601,12 +605,12 @@
     function correct(text, key) {
       sfx.good();
       if (st.phase === "play") {
-        st.slots.push({ text: text || key || "إجابة صح", key, team: st.team });
+        st.slots.push({ text: text || disp(key) || "إجابة صح", key, team: st.team });
         st.pot += 100;
         if (st.slots.length >= 10) { addScore(st.team, st.pot + 500); st.msg = { t: `${S.teams[st.team].name} كمّلوا العشرة! +${st.pot + 500}`, c: tc(st.team) }; st.phase = "done"; sfx.win(); confetti(); }
       } else if (st.phase === "steal") {
         const s = stealer();
-        st.slots.push({ text: text || key || "إجابة صح", key, team: s });
+        st.slots.push({ text: text || disp(key) || "إجابة صح", key, team: s });
         addScore(s, st.pot + 100);
         st.msg = { t: `${S.teams[s].name} سرقوا الجولة! +${st.pot + 100}`, c: tc(s) };
         st.phase = "done";

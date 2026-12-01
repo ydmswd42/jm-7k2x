@@ -201,7 +201,8 @@
     }
     return null;
   }
-  const matchIn = (list, txt) => { const v = norm(txt); if (v.length < 2) return null; return list.find((x) => { const n = norm(x); return n === v || (v.length >= 3 && n.length >= 3 && (n.includes(v) || v.includes(n))); }) || null; };
+  const matchIn = (list, txt) => { const v = norm(txt); if (!v) return null; return list.find((x) => String(x).split("|").some((al) => { const n = norm(al); return n === v || (v.length >= 3 && n.length >= 3 && (n.includes(v) || v.includes(n))); })) || null; };
+  const disp = (x) => String(x || "").split("|")[0];
   const tenTopics = () => { const t = shuffle(TEN.filter((x) => R.cats.includes(x.c))); return t.length >= 3 ? t : shuffle(TEN); };
 
   /* ---------- game logic (host) ---------- */
@@ -268,7 +269,7 @@
     },
 
     hex() {
-      const N = 5, letters = shuffle(Object.keys(LETTERS)).slice(0, N * N), hq = letters.map((L) => J.letterMC(L, Math.random() < 0.5 ? 0 : 1));
+      const N = 5, letters = shuffle(Object.keys(LETTERS)).slice(0, N * N), hq = letters.map((L) => J.letterMC(L, Math.floor(Math.random() * LETTERS[L].length)));
       const g = { id: "hex", letters, owner: Array(N * N).fill(null), picker: 0, turnTeam: 0, cur: null, win: null };
       R.game = g;
       function resolve(team) {
@@ -633,15 +634,15 @@
       let rk = 0;
       for (let i = 0; i < 10; i++) {
         const s = g.slots[i];
-        if (s) slots.append(h("div", { class: "slot filled", style: `--c:${tc(s.team)}` }, h("i", {}, i + 1), s.text));
-        else if (g.phase === "done" && rest[rk]) slots.append(h("div", { class: "slot revealed" }, h("i", {}, i + 1), rest[rk++]));
+        if (s) slots.append(h("div", { class: "slot filled", style: `--c:${tc(s.team)}` }, h("i", {}, i + 1), disp(s.text)));
+        else if (g.phase === "done" && rest[rk]) slots.append(h("div", { class: "slot revealed" }, h("i", {}, i + 1), disp(rest[rk++])));
         else slots.append(h("div", { class: "slot" }, h("i", {}, i + 1)));
       }
       const strikes = h("div", { class: "strikes" }); for (let i = 0; i < 3; i++) strikes.append(h("span", { class: i < g.strikes ? "on" : "" }, "✕"));
       const panel = h("div", { class: "panel" },
         g.phase === "done" ? h("span", { class: "muted", style: "font-weight:700" }, "انتهت الجولة") : pill(st, g.phase === "steal" ? "فرصة سرقة: " : "الدور على "),
         h("div", { class: "pot" }, strikes, h("div", { style: "text-align:end" }, h("span", { class: "muted", style: "font-size:.85rem;display:block" }, "نقاط الجولة"), h("b", { class: "num" }, g.pot))),
-        g.last ? h("p", { class: "feed " + (g.last.ok ? "ok" : "bad") }, `${g.last.by ? g.last.by + ": " : ""}${g.last.text} ${g.last.ok ? "✓" : g.last.dup ? "(مكررة)" : "✕"}`) : null,
+        g.last ? h("p", { class: "feed " + (g.last.ok ? "ok" : "bad") }, `${g.last.by ? g.last.by + ": " : ""}${disp(g.last.text)} ${g.last.ok ? "✓" : g.last.dup ? "(مكررة)" : "✕"}`) : null,
         g.msg ? h("div", { class: "notice", style: `--c:${typeof g.msg.c === "number" ? tc(g.msg.c) : g.msg.c}` }, g.msg.t) : null,
         mine ? guessForm(g.phase === "steal" ? "إجابة السرقة (محاولة وحدة)" : "اكتب إجابة") : g.phase !== "done" ? h("p", { class: "muted" }, tName(st) + " يكتبون...") : null,
         g.phase === "done" ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "next" }) }, "الموضوع التالي") : null,
@@ -724,12 +725,12 @@
             h("div", { class: "counter" }, h("b", { class: "num" }, g.found.length), h("span", { class: "num" }, "/ " + g.bid))),
           h("div", { class: "panel" },
             mine ? guessForm("اكتب إجابة") : h("p", { class: "muted" }, tName(g.leader) + " يكتبون..."),
-            g.last ? h("p", { class: "feed " + (g.last.ok ? "ok" : "bad") }, g.last.text + (g.last.ok ? " ✓" : g.last.dup ? " (مكررة)" : " ✕")) : null,
-            h("div", { class: "chips" }, g.found.map((f) => h("span", { class: "tag new", style: `--c:${tc(g.leader)}` }, f))))));
+            g.last ? h("p", { class: "feed " + (g.last.ok ? "ok" : "bad") }, disp(g.last.text) + (g.last.ok ? " ✓" : g.last.dup ? " (مكررة)" : " ✕")) : null,
+            h("div", { class: "chips" }, g.found.map((f) => h("span", { class: "tag new", style: `--c:${tc(g.leader)}` }, disp(f)))))));
       } else {
         b.append(h("div", { class: "panel", style: "max-width:680px" },
           h("div", { class: "notice", style: `--c:${typeof g.msg.c === "number" ? tc(g.msg.c) : g.msg.c}` }, g.msg.t),
-          g.list ? h("p", { class: "muted" }, "إجابات القائمة: " + g.list.join("، ")) : null,
+          g.list ? h("p", { class: "muted" }, "إجابات القائمة: " + g.list.map(disp).join("، ")) : null,
           h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "next" }) }, "الموضوع التالي")));
       }
       b.append(ownerBar());
