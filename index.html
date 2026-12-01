@@ -160,14 +160,52 @@ button.chip-score:hover { transform: translateY(-2px); }
 .cat-count { color: var(--muted); font-weight: 600; margin-inline-end: 8px; }
 .cat-count b { color: var(--gold); }
 .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 18px; }
-.group { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); padding: 18px; }
-.group h3 { font-size: 1.35rem; display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-.group h3 button { font-family: var(--body); font-size: .85rem; background: none; border: 0; color: var(--muted); font-weight: 600; min-height: 44px; padding: 0 6px; }
-.group h3 button:hover { color: var(--gold); }
+.group { --c: var(--gold); position: relative; overflow: hidden; background: linear-gradient(180deg, color-mix(in srgb, var(--c) 7%, var(--surface)), var(--surface) 55%); border: 1px solid var(--line); border-radius: var(--r-l); padding: 16px 18px 18px; transition: border-color .25s, box-shadow .25s, transform .25s var(--ease); }
+.group::before { content: ""; position: absolute; inset: -40% auto auto -20%; width: 180px; height: 180px; border-radius: 50%; background: var(--c); opacity: .07; filter: blur(30px); pointer-events: none; transition: opacity .3s; }
+.group.has { border-color: color-mix(in srgb, var(--c) 55%, var(--line)); box-shadow: 0 10px 30px -18px var(--c); }
+.group.has::before { opacity: .16; }
+.g-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.g-head h3 { font-size: 1.35rem; flex: 1; }
+.g-ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); flex: none; }
+.g-ic svg { width: 22px; height: 22px; }
+.g-n { font-weight: 700; color: var(--muted); font-size: .9rem; background: var(--bg-2); border-radius: 999px; padding: 2px 10px; }
+.group.has .g-n { color: var(--c); }
+.g-all { font-family: var(--body); font-size: .85rem; background: none; border: 0; color: var(--muted); font-weight: 600; min-height: 44px; padding: 0 6px; }
+.g-all:hover { color: var(--c); }
+.g-bar { height: 4px; border-radius: 4px; background: var(--bg-2); margin-bottom: 14px; overflow: hidden; }
+.g-bar i { display: block; height: 100%; background: var(--c); border-radius: inherit; transition: width .4s var(--ease); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.cat-chip { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--bg-2); font-weight: 600; font-size: .95rem; transition: background-color .15s, border-color .15s, color .15s, transform .15s var(--ease); display: inline-flex; align-items: center; gap: 8px; }
-.cat-chip:hover { transform: translateY(-2px); border-color: var(--muted); }
+.cat-chip { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--bg-2); font-weight: 600; font-size: .95rem; transition: background-color .15s, border-color .15s, color .15s, transform .15s var(--ease), box-shadow .15s; display: inline-flex; align-items: center; gap: 6px; }
+.cat-chip:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--muted); }
 .cat-chip[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: var(--gold-ink); }
+.group .cat-chip[aria-pressed="true"] { background: var(--c); border-color: var(--c); color: #0b1022; box-shadow: 0 6px 16px -8px var(--c); }
+.cat-chip .ck { width: 0; height: 16px; display: inline-grid; overflow: hidden; transition: width .2s var(--ease); }
+.cat-chip .ck svg { width: 16px; height: 16px; }
+.cat-chip[aria-pressed="true"] .ck { width: 16px; }
+.cat-chip:disabled { cursor: default; }
+.cat-chip.rolling { background: color-mix(in srgb, var(--c, var(--gold)) 35%, var(--bg-2)); border-color: var(--c, var(--gold)); transform: scale(1.06); }
+.picker.ro .cat-chip:not([aria-pressed="true"]) { opacity: .45; }
+.pk-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); padding: 14px 18px; margin-bottom: 18px; position: sticky; top: 80px; z-index: 5; backdrop-filter: blur(10px); background: color-mix(in srgb, var(--surface) 88%, transparent); }
+.pk-meter { display: flex; align-items: center; gap: 14px; }
+.pk-meter strong { display: block; font-family: var(--display); font-weight: 400; font-size: 1.3rem; line-height: 1.2; }
+.pk-meter .muted { font-size: .88rem; }
+.pk-ring { position: relative; width: 58px; height: 58px; flex: none; }
+.pk-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.pk-ring circle { fill: none; stroke-width: 7; }
+.pk-ring .trk { stroke: var(--bg-2); }
+.pk-ring .val { stroke: var(--gold); stroke-linecap: round; transition: stroke-dashoffset .5s var(--ease); }
+.pk-ring b { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--display); font-weight: 400; font-size: 1.35rem; color: var(--gold); }
+.pk-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pk-dice { display: inline-flex; align-items: center; background: var(--bg-2); border-radius: 999px; padding: 3px; gap: 2px; border: 1px solid var(--line); }
+.pk-roll { gap: 8px; }
+.pk-roll .ic { width: 20px; height: 20px; display: inline-grid; }
+.pk-roll .ic svg { width: 20px; height: 20px; }
+.pk-roll.spin .ic { animation: diceSpin .75s var(--ease); }
+@keyframes diceSpin { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(200deg) scale(1.25); } 100% { transform: rotate(360deg) scale(1); } }
+.pk-n button { min-width: 40px; min-height: 40px; border: 0; border-radius: 999px; background: none; font-weight: 700; color: var(--muted); }
+.pk-n button[aria-pressed="true"] { background: var(--raised); color: var(--gold); }
+@media (max-width: 640px) { .pk-bar { position: static; } .pk-tools { width: 100%; } }
+#online .pk-bar { position: static; }
 .cat-chip .edit { font-size: .8rem; opacity: .8; text-decoration: underline; }
 .cat-chip.add { border-style: dashed; color: var(--muted); background: transparent; }
 .cat-chip.add:hover { color: var(--gold); border-color: var(--gold); }
@@ -371,7 +409,10 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
 .opt.wrong { background: var(--bad); border-color: var(--bad); color: #2b0507; animation: shake .4s; }
 .opt.mine { box-shadow: 0 0 0 3px var(--gold); }
 .opt[disabled] { cursor: default; transform: none; }
-.room-code { font-family: var(--display); font-size: clamp(3rem, 12vw, 5rem); letter-spacing: .18em; color: var(--gold); line-height: 1; direction: ltr; }
+.room-code { font-family: var(--display); font-size: clamp(2.4rem, 10vw, 4rem); color: var(--gold); line-height: 1; direction: ltr; display: flex; gap: 10px; margin: 6px 0; }
+.room-code i { font-style: normal; display: grid; place-items: center; width: 1.45em; height: 1.6em; padding-top: .12em; border-radius: 16px; background: linear-gradient(180deg, var(--raised), var(--bg-2)); border: 1.5px solid color-mix(in srgb, var(--gold) 45%, var(--line)); box-shadow: 0 6px 0 -1px #070b18, 0 14px 30px -18px var(--gold); }
+.room-code.anim i { animation: tileIn .55s var(--ease) both; animation-delay: calc(var(--i) * 90ms); }
+@keyframes tileIn { from { transform: translateY(-14px) rotate(-8deg); } to { transform: none; } }
 .online-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
 .lobby-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
 .lteam { background: var(--bg-2); border: 2px solid var(--line); border-radius: var(--r-m); padding: 12px; display: grid; gap: 8px; align-content: start; min-height: 120px; }
@@ -473,14 +514,8 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
       <div class="wrap">
         <div class="band-head">
           <div><span class="step">الخطوة الثانية</span><h2>الأقسام</h2><p>الأسئلة تنسحب من الأقسام اللي تختارها. تقدر تضيف قسم خاص بأسئلتك.</p></div>
-          <div class="cat-tools">
-            <span class="cat-count" id="catCount"></span>
-            <button class="btn btn-soft btn-sm" id="catAll">الكل</button>
-            <button class="btn btn-soft btn-sm" id="catRandom">6 عشوائية</button>
-            <button class="btn btn-soft btn-sm" id="catNone">مسح</button>
-          </div>
         </div>
-        <div class="groups" id="groups"></div>
+        <div id="groups"></div>
       </div>
     </section>
 

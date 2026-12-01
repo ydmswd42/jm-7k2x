@@ -295,28 +295,92 @@
     });
     if (S.teams.length < 4) box.append(h("button", { class: "add-team", type: "button", onclick: () => { S.teams.push({ name: TEAM_NAMES.find((n) => !S.teams.some((t) => t.name === n)) || "فريق " + (S.teams.length + 1), score: 0 }); save(); renderTeams(); renderScores(); } }, "+ أضف فريق"));
   }
-  function renderCats() {
-    const box = $("#groups"); box.innerHTML = "";
-    const groups = [...GROUPS, { id: "custom", name: "أقسامك" }];
-    groups.forEach((g) => {
-      const cats = allCats().filter((c) => c.g === g.id);
-      const allOn = cats.length && cats.every((c) => S.sel.has(c.id));
+  /* Shared category picker (single screen + phones lobby).
+     o: { sel:Set, cats:[{id,name,g}], readonly, custom, onChange(Set), onEdit(id|null), count(id) } */
+  const GROUP_LOOK = {
+    sport: ["#2cc9b5", '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5l4 2.9-1.5 4.7h-5L8 10.4z"/>'],
+    fun: ["#ff6b5a", '<rect x="3.5" y="6" width="17" height="13" rx="2.5"/><path d="M10 9.8v5.4l4.6-2.7z"/><path d="M8 3.5l2.5 2.5M16 3.5L13.5 6"/>'],
+    culture: ["#f5b53f", '<path d="M4 5.5c3-1.4 5.6-1.2 8 .6 2.4-1.8 5-2 8-.6v13c-3-1.4-5.6-1.2-8 .6-2.4-1.8-5-2-8-.6z"/><path d="M12 6.1v13"/>'],
+    sci: ["#5ba8ff", '<circle cx="12" cy="12" r="1.8"/><ellipse cx="12" cy="12" rx="9" ry="3.6"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(120 12 12)"/>'],
+    life: ["#3ddc84", '<path d="M4 11l8-6.5 8 6.5"/><path d="M6 9.5V19h12V9.5"/><path d="M10 19v-5h4v5"/>'],
+    majlis: ["#ff9f43", '<path d="M6 9h10v5a5 5 0 01-10 0z"/><path d="M16 10.5h1.5a2 2 0 010 4H16"/><path d="M9 3.5c0 1.2 1 1.2 1 2.5M12.5 3.5c0 1.2 1 1.2 1 2.5"/>'],
+    custom: ["#9ba7cc", '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>']
+  };
+  const DICE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor"/></svg>';
+  const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  function catPicker(o) {
+    const sel = new Set(o.sel), count = o.count || ((id) => (QB[id] || []).length);
+    const valid = o.cats.filter((c) => count(c.id));
+    const chipEls = new Map();
+    let rndN = store.get("rndN", 6), busy = false;
+    const commit = (s) => { if (!o.readonly) o.onChange(new Set(s)); };
+    const pickedIn = (list) => list.filter((c) => sel.has(c.id));
+
+    // meter
+    const n = pickedIn(o.cats).length, total = o.cats.length, qs = pickedIn(o.cats).reduce((a, c) => a + count(c.id), 0);
+    const C = 2 * Math.PI * 26, frac = total ? n / total : 0;
+    const meter = h("div", { class: "pk-meter" },
+      h("div", { class: "pk-ring", html: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" class="trk"/><circle cx="32" cy="32" r="26" class="val" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - frac)}"/></svg><b class="num">${n}</b>` }),
+      h("div", {}, h("strong", {}, n ? (n === total ? "كل الأقسام" : n + " من " + total + " قسم") : "ما اخترت شي"),
+        h("span", { class: "muted" }, n ? "تقريباً " + qs + " سؤال جاهز" : "اختار أقسام أو خلها على الحظ")));
+
+    // roll animation then commit
+    function roll(final) {
+      if (busy) return; busy = true;
+      const ids = valid.map((c) => c.id); let k = 0;
+      const tmr = setInterval(() => {
+        chipEls.forEach((el) => el.classList.remove("rolling"));
+        shuffle(ids).slice(0, final.size).forEach((id) => chipEls.get(id) && chipEls.get(id).classList.add("rolling"));
+        sfx.tick();
+        if (++k >= 10) { clearInterval(tmr); chipEls.forEach((el) => el.classList.remove("rolling")); sfx.good(); busy = false; commit(final); }
+      }, 75);
+    }
+    const randomN = () => roll(new Set(shuffle(valid).slice(0, rndN).map((c) => c.id)));
+    const onePerGroup = () => roll(new Set(GROUPS.map((g) => shuffle(valid.filter((c) => c.g === g.id))[0]).filter(Boolean).map((c) => c.id)));
+
+    const tools = o.readonly ? h("span", { class: "pk-ro muted" }, "صاحب الغرفة يختار الأقسام") : h("div", { class: "pk-tools" },
+      h("div", { class: "pk-dice" },
+        h("button", { class: "btn btn-gold btn-sm pk-roll", type: "button", onclick: (e) => { e.currentTarget.classList.add("spin"); randomN(); } }, h("span", { class: "ic", html: DICE }), "عشوائية"),
+        h("div", { class: "pk-n", role: "group", "aria-label": "كم قسم عشوائي" }, [3, 6, 9].map((v) =>
+          h("button", { type: "button", "aria-pressed": v === rndN ? "true" : "false", onclick: (e) => { rndN = v; store.set("rndN", v); e.currentTarget.parentNode.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b === e.currentTarget ? "true" : "false")); } }, v)))),
+      h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: onePerGroup }, "واحد من كل مجموعة"),
+      h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => commit(valid.map((c) => c.id)) }, "الكل"),
+      h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => commit(o.cats.filter((c) => !sel.has(c.id) && count(c.id)).map((c) => c.id)) }, "اعكس"),
+      h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => commit([]) }, "مسح"));
+
+    // groups
+    const groupsEl = h("div", { class: "groups" });
+    [...GROUPS, ...(o.custom ? [{ id: "custom", name: "أقسامك" }] : [])].forEach((g, gi) => {
+      const cats = o.cats.filter((c) => c.g === g.id);
+      if (!cats.length && g.id !== "custom") return;
+      const on = pickedIn(cats).length, allOn = cats.length && on === cats.length;
+      const [col, path] = GROUP_LOOK[g.id] || GROUP_LOOK.custom;
       const chips = h("div", { class: "chips" });
       cats.forEach((c) => {
-        chips.append(h("button", { class: "cat-chip", type: "button", "aria-pressed": S.sel.has(c.id) ? "true" : "false", onclick: () => { S.sel.has(c.id) ? S.sel.delete(c.id) : S.sel.add(c.id); save(); renderCats(); } }, c.name));
-        if (g.id === "custom") chips.append(h("button", { class: "cat-chip add", type: "button", "aria-label": "عدّل قسم " + c.name, onclick: () => editCustom(c.id) }, "تعديل"));
+        const el = h("button", { class: "cat-chip", type: "button", "aria-pressed": sel.has(c.id) ? "true" : "false", disabled: o.readonly || !count(c.id),
+          onclick: () => { sel.has(c.id) ? sel.delete(c.id) : sel.add(c.id); sfx.click(); commit(sel); } },
+          h("span", { class: "ck", html: CHECK }), c.name);
+        chipEls.set(c.id, el); chips.append(el);
+        if (g.id === "custom" && o.onEdit && !o.readonly) chips.append(h("button", { class: "cat-chip add", type: "button", "aria-label": "عدّل قسم " + c.name, onclick: () => o.onEdit(c.id) }, "تعديل"));
       });
-      if (g.id === "custom") chips.append(h("button", { class: "cat-chip add", type: "button", onclick: () => editCustom(null) }, "+ قسم جديد"));
-      box.append(h("div", { class: "group" },
-        h("h3", {}, g.name, cats.length ? h("button", { type: "button", onclick: () => { cats.forEach((c) => allOn ? S.sel.delete(c.id) : S.sel.add(c.id)); save(); renderCats(); } }, allOn ? "إلغاء الكل" : "اختر الكل") : null),
+      if (g.id === "custom" && o.onEdit && !o.readonly) chips.append(h("button", { class: "cat-chip add", type: "button", onclick: () => o.onEdit(null) }, "+ قسم جديد"));
+      groupsEl.append(h("div", { class: "group" + (on ? " has" : ""), style: `--c:${col};--d:${gi * 40}ms` },
+        h("div", { class: "g-head" },
+          h("span", { class: "g-ic", html: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${path}</svg>` }),
+          h("h3", {}, g.name),
+          h("span", { class: "g-n num" }, on + "/" + cats.length),
+          cats.length && !o.readonly ? h("button", { class: "g-all", type: "button", onclick: () => { cats.forEach((c) => allOn ? sel.delete(c.id) : count(c.id) && sel.add(c.id)); commit(sel); } }, allOn ? "إلغاء" : "الكل") : null),
+        h("div", { class: "g-bar" }, h("i", { style: `width:${cats.length ? (on / cats.length) * 100 : 0}%` })),
         chips));
     });
-    const n = [...S.sel].filter((id) => allCats().some((c) => c.id === id)).length;
-    $("#catCount").innerHTML = `اخترت <b class="num">${n}</b> من ${allCats().length}`;
+    return h("div", { class: "picker" + (o.readonly ? " ro" : "") }, h("div", { class: "pk-bar" }, meter, tools), groupsEl);
   }
-  $("#catAll").onclick = () => { allCats().forEach((c) => S.sel.add(c.id)); save(); renderCats(); };
-  $("#catNone").onclick = () => { S.sel.clear(); save(); renderCats(); };
-  $("#catRandom").onclick = () => { S.sel = new Set(shuffle(allCats().filter((c) => catQs(c.id).length).map((c) => c.id)).slice(0, 6)); save(); renderCats(); };
+
+  function renderCats() {
+    const box = $("#groups"); box.innerHTML = "";
+    box.append(catPicker({ sel: S.sel, cats: allCats(), custom: true, count: (id) => catQs(id).length,
+      onChange: (s) => { S.sel = s; save(); renderCats(); }, onEdit: editCustom }));
+  }
   $("#resetScores").onclick = () => { S.teams.forEach((t) => (t.score = 0)); S.used.clear(); store.set("used", []); save(); renderScores(); toast("رجعت النقاط صفر"); };
 
   function editCustom(id) {
@@ -1078,5 +1142,5 @@
   renderSound(); heroHex(); renderTeams(); renderCats(); renderGames(); renderScores();
 
   /* shared with online.js */
-  window.J = { h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
+  window.J = { h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
 })();

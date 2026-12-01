@@ -156,6 +156,7 @@
       case "team": if (R.phase === "lobby" && (a.team === -1 || (a.team >= 0 && a.team < R.teamCount))) { pl.team = a.team; broadcast(); } return;
       case "teams": if (owner && R.phase === "lobby") { R.teamCount = Math.max(2, Math.min(4, a.n | 0)); Object.values(R.players).forEach((x, i) => { if (x.team >= R.teamCount) x.team = i % R.teamCount; }); broadcast(); } return;
       case "cat": if (owner && R.phase === "lobby") { const i = R.cats.indexOf(a.id); i >= 0 ? R.cats.splice(i, 1) : R.cats.push(a.id); broadcast(); } return;
+      case "cats": if (owner && R.phase === "lobby" && Array.isArray(a.ids)) { R.cats = CATS.filter((c) => a.ids.includes(c.id)).map((c) => c.id); broadcast(); } return;
       case "bombcfg": if (owner) { Object.assign(R.bomb, a.v); store.set("bombcfg", R.bomb); broadcast(); } return;
       case "reset": if (owner) { R.teams.forEach((t) => (t.score = 0)); broadcast(); } return;
       case "lobby": if (owner) { clearTimers(); R.phase = "lobby"; R.game = null; GI = null; broadcast(); } return;
@@ -517,6 +518,7 @@
     });
   }, 250);
 
+  let tilesShown = "";
   function viewLobby(b) {
     const link = location.origin + location.pathname + "#room-" + V.code;
     const copyBtn = h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => {
@@ -525,7 +527,7 @@
     } }, "انسخ رابط الغرفة");
     b.append(h("div", { class: "panel", style: "align-items:center;text-align:center;margin-bottom:20px" },
       h("span", { class: "muted", style: "font-weight:600" }, "رمز الغرفة"),
-      h("span", { class: "room-code" }, V.code),
+      h("span", { class: "room-code" + (tilesShown === V.code ? "" : " anim"), "aria-label": V.code }, (tilesShown = V.code, null),[...V.code].map((ch, i) => h("i", { style: `--i:${i}` }, ch))),
       h("p", { class: "muted", style: "font-size:.92rem" }, "الباقين يفتحون الموقع ويضغطون \"العب من الجوالات\" ويكتبون الرمز، أو يفتحون الرابط مباشرة."),
       copyBtn));
 
@@ -544,8 +546,10 @@
         h("span", { class: "muted" }, spect.length ? "يتفرجون: " + spect.map((p) => V.players[p].name).join("، ") : ""),
         myTeam() !== -1 ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => send({ k: "team", team: -1 }) }, "أبي أتفرج بس") : null));
 
+    const picker = () => J.catPicker({ sel: V.cats, cats: CATS, readonly: !isOwner(), onChange: (s) => send({ k: "cats", ids: [...s] }) });
+    const catHead = h("div", { class: "band-head", style: "margin-bottom:12px" }, h("div", {}, h("h2", { style: "font-size:1.8rem" }, "الأقسام"), h("p", {}, isOwner() ? "اختار بنفسك أو خلها على الحظ." : "هذي الأقسام اللي بتنسحب منها الأسئلة.")));
     if (!isOwner()) {
-      b.append(h("div", { class: "notice" }, "استنوا " + V.players[V.owner].name + " يختار اللعبة."));
+      b.append(catHead, h("div", { style: "margin-bottom:24px" }, picker()), h("div", { class: "notice" }, "استنوا " + V.players[V.owner].name + " يختار اللعبة."));
       return;
     }
     const seg = (label, val, opts, fn) => h("div", { class: "field" }, h("label", {}, label), h("div", { class: "chips" }, opts.map(([v, t]) => h("button", { class: "cat-chip", type: "button", "aria-pressed": v === val ? "true" : "false", onclick: () => fn(v) }, t))));
@@ -557,9 +561,7 @@
         seg("المدة", V.bomb.dur, [["short", "قصيرة"], ["mid", "متوسطة"], ["long", "طويلة"]], (v) => send({ k: "bombcfg", v: { dur: v } })),
         seg("الجولات", V.bomb.rounds, [[3, "3"], [5, "5"], [10, "10"]], (v) => send({ k: "bombcfg", v: { rounds: v } })),
         seg("اللي تنفجر عنده", V.bomb.elim, [[false, "يكمل"], [true, "يطلع"]], (v) => send({ k: "bombcfg", v: { elim: v } })))));
-    const cats = h("div", { class: "chips" });
-    CATS.forEach((c) => cats.append(h("button", { class: "cat-chip", type: "button", "aria-pressed": V.cats.includes(c.id) ? "true" : "false", onclick: () => send({ k: "cat", id: c.id }) }, c.name)));
-    b.append(h("div", { class: "panel", style: "margin-bottom:24px" }, h("h3", { style: "font-size:1.4rem" }, "الأقسام (" + V.cats.length + ")"), cats));
+    b.append(catHead, h("div", { style: "margin-bottom:28px" }, picker()));
     const games = h("div", { class: "games" });
     J.GAMES.forEach((g) => games.append(h("button", { class: "game-card", type: "button", style: `--c:${g.c}`, onclick: () => send({ k: "start", id: g.id }) },
       h("div", { class: "art", html: J.ART[g.id]() }), h("div", { class: "body" }, h("h3", {}, g.name), h("p", {}, "ابدأ اللعبة لكل اللي في الغرفة")))));
