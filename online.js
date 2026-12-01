@@ -1,0 +1,676 @@
+/* جَمعة أونلاين: غرف بين الجوالات عبر PeerJS. جوال صاحب الغرفة يدير اللعبة ويلعب مثل الباقين. */
+(() => {
+  "use strict";
+  const J = window.J;
+  const { h, shuffle, norm, store, sfx, toast, tc } = J;
+  const $ = (s) => document.querySelector(s);
+  const PREFIX = "jamaa-room-v1-";
+  const TEAM_NAMES = ["الصقور", "النمور", "الذيابة", "النسور"];
+  const STEPS = [100, 200, 400, 800, 1600, 3200];
+  const pid = store.get("pid", null) || (() => { const p = Math.random().toString(36).slice(2, 10); store.set("pid", p); return p; })();
+  let myName = store.get("oname", "");
+
+  let peer = null, conn = null, isHost = false;
+  const conns = new Map();
+  let R = null;        // host: full state
+  let GI = null;       // host: running game logic
+  let V = null;        // everyone: last public state
+  let recvAt = 0;
+  let timers = [];
+  const body = () => $("#onlineBody");
+
+  /* ---------- open / close ---------- */
+  function open(code) {
+    $("#online").hidden = false; document.body.style.overflow = "hidden"; J.ctx();
+    V ? render() : renderEntry("", code);
+  }
+  $("#openOnline").onclick = () => open();
+  $("#leaveOnline").onclick = () => {
+    teardown(); $("#online").hidden = true; document.body.style.overflow = "";
+    if (location.hash.startsWith("#room-")) history.replaceState(null, "", location.pathname);
+  };
+  function clearTimers() { timers.forEach(clearTimeout); timers = []; }
+  function later(ms, fn) { timers.push(setTimeout(fn, ms)); }
+  function teardown() {
+    clearTimers(); stopTick();
+    try { if (peer) peer.destroy(); } catch (e) { /* already closed */ }
+    peer = null; conn = null; conns.clear(); isHost = false; R = null; GI = null; V = null;
+    $("#onlineScores").innerHTML = ""; $("#onlineTitle").textContent = "العب من الجوالات";
+  }
+
+  /* ---------- entry ---------- */
+  function renderEntry(msg, code) {
+    const b = body(); b.innerHTML = "";
+    const name = h("input", { class: "input", id: "o-name", value: myName, maxlength: "16", placeholder: "اكتب اسمك", autocomplete: "off" });
+    const codeIn = h("input", { class: "input", id: "o-code", value: code || store.get("lastcode", ""), maxlength: "4", placeholder: "ABCD", autocomplete: "off", style: "direction:ltr;text-transform:uppercase;letter-spacing:.3em;font-weight:700;text-align:center;font-size:1.4rem" });
+    const err = h("p", { class: "err", role: "alert" }, msg || "");
+    const getName = () => { const n = name.value.trim(); if (!n) { err.textContent = "اكتب اسمك أول."; name.focus(); return null; } myName = n.slice(0, 16); store.set("oname", myName); return myName; };
+    b.append(h("div", { style: "max-width:780px;margin-inline:auto;display:grid;gap:22px" },
+      h("div", {}, h("h2", { class: "big-msg" }, "كل واحد يلعب من جواله"),
+        h("p", { class: "muted", style: "margin-top:6px" }, "واحد يسوي غرفة ويعطي الباقين الرمز. ما يحتاج تسجيل ولا تحميل، بس الكل لازم يكون متصل بالإنترنت.")),
+      h("div", { class: "field" }, h("label", { for: "o-name" }, "اسمك"), name),
+      h("div", { class: "online-grid" },
+        h("div", { class: "panel" }, h("h3", { style: "font-size:1.4rem" }, "سوّ غرفة"),
+          h("p", { class: "muted", style: "font-size:.92rem" }, "تختار اللعبة والأقسام وتلعب مع الباقين. خل الصفحة مفتوحة عندك لين تخلصون."),
+          h("button", { class: "btn btn-gold", type: "button", onclick: () => { if (getName()) createRoom(err); } }, "سوّ غرفة")),
+        h("div", { class: "panel" }, h("h3", { style: "font-size:1.4rem" }, "ادخل غرفة"),
+          h("div", { class: "field" }, h("label", { for: "o-code" }, "رمز الغرفة"), codeIn),
+          h("button", { class: "btn btn-soft", type: "button", onclick: () => {
+            const n = getName(); if (!n) return;
+            const c = codeIn.value.trim().toUpperCase();
+            if (!/^[A-Z]{4}$/.test(c)) { err.textContent = "الرمز 4 حروف إنجليزية."; codeIn.focus(); return; }
+            joinRoom(c, err);
+          } }, "ادخل"))),
+      err));
+    if (!name.value) name.focus();
+  }
+  const say = (el, t) => { if (el) { el.textContent = t; el.style.color = "var(--muted)"; } };
+  const fail = (el, t) => { if (el) { el.textContent = t; el.style.color = ""; } };
+
+  /* ---------- network ---------- */
+  function createRoom(err, tries) {
+    tries = tries || 0;
+    if (!window.Peer) return fail(err, "ما قدرت أحمّل نظام الاتصال. تأكد من الإنترنت وحدّث الصفحة.");
+    const code = Array.from({ length: 4 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[(Math.random() * 24) | 0]).join("");
+    say(err, "جاري تجهيز الغرفة...");
+    peer = new Peer(PREFIX + code, { debug: 0 });
+    peer.on("open", () => {
+      isHost = true; R = newRoom(code); addPlayer(pid, myName);
+      store.set("lastcode", code); history.replaceState(null, "", "#room-" + code);
+      broadcast();
+    });
+    peer.on("connection", (c) => {
+      c.on("data", (m) => onMsg(c, m));
+      c.on("close", () => { if (c.pid && R && R.players[c.pid] && conns.get(c.pid) === c) { R.players[c.pid].on = false; conns.delete(c.pid); broadcast(); } });
+    });
+    peer.on("error", (e) => {
+      if (e.type === "unavailable-id" && tries < 3) { peer.destroy(); createRoom(err, tries + 1); }
+      else if (!R) fail(err, "ما قدرت أسوي غرفة (" + (e.type || "خطأ") + "). جرّب مرة ثانية.");
+    });
+    peer.on("disconnected", () => { try { peer.reconnect(); } catch (e) { /* ignore */ } });
+  }
+  function joinRoom(code, err) {
+    if (!window.Peer) return fail(err, "ما قدرت أحمّل نظام الاتصال. تأكد من الإنترنت وحدّث الصفحة.");
+    say(err, "جاري الاتصال بالغرفة...");
+    peer = new Peer({ debug: 0 });
+    const giveUp = setTimeout(() => { if (!V) { fail(err, "ما قدرت أتصل. تأكد من الرمز وإن صاحب الغرفة فاتح الصفحة."); try { peer.destroy(); } catch (e) { /* */ } } }, 15000);
+    peer.on("open", () => {
+      conn = peer.connect(PREFIX + code, { reliable: true });
+      conn.on("open", () => conn.send({ t: "join", pid, name: myName }));
+      conn.on("data", (m) => { if (m && m.t === "state") { clearTimeout(giveUp); V = m.s; recvAt = Date.now(); store.set("lastcode", code); if (location.hash !== "#room-" + code) history.replaceState(null, "", "#room-" + code); render(); } });
+      conn.on("close", () => { if (V) { teardown(); renderEntry("انقطع الاتصال بالغرفة. يمكن صاحب الغرفة قفل الصفحة.", code); } });
+    });
+    peer.on("error", (e) => { if (e.type === "peer-unavailable") { clearTimeout(giveUp); fail(err, "ما فيه غرفة بهذا الرمز."); try { peer.destroy(); } catch (x) { /* */ } } });
+  }
+  function onMsg(c, m) {
+    if (!m || !R) return;
+    if (m.t === "join" && typeof m.pid === "string") {
+      const old = conns.get(m.pid); if (old && old !== c) try { old.close(); } catch (e) { /* */ }
+      c.pid = m.pid.slice(0, 16); conns.set(c.pid, c);
+      addPlayer(c.pid, String(m.name || "لاعب").slice(0, 16)); broadcast();
+    } else if (m.t === "act" && c.pid && m.a && typeof m.a === "object") act(c.pid, m.a);
+  }
+  const send = (a) => { if (isHost) act(pid, a); else if (conn && conn.open) conn.send({ t: "act", a }); };
+
+  /* ---------- host state ---------- */
+  function newRoom(code) {
+    return { code, owner: pid, phase: "lobby", players: {}, order: [], teamCount: 2, teams: TEAM_NAMES.map((n) => ({ name: n, score: 0 })), cats: J.selectedIds(), bomb: Object.assign({ dur: "mid", rounds: 5, elim: false }, store.get("bombcfg", {})), game: null, res: null };
+  }
+  function addPlayer(p, name) {
+    if (R.players[p]) { R.players[p].name = name; R.players[p].on = true; return; }
+    const counts = Array.from({ length: R.teamCount }, (_, i) => Object.values(R.players).filter((x) => x.team === i).length);
+    R.players[p] = { name, team: counts.indexOf(Math.min(...counts)), on: true };
+    R.order.push(p);
+  }
+  const teamOf = (p) => (R.players[p] ? R.players[p].team : -1);
+  const inGame = (t) => t >= 0 && t < R.teamCount;
+  const pname = (p) => (R.players[p] ? R.players[p].name : "");
+  const addScore = (t, n) => { if (R.teams[t]) R.teams[t].score += n; };
+  function publicState() {
+    const s = JSON.parse(JSON.stringify(R));
+    const now = Date.now();
+    if (s.game) {
+      if (R.game.endsAt) s.game.left = R.game.endsAt - now;
+      if (R.game.cur && R.game.cur.endsAt) s.game.cur.left = R.game.cur.endsAt - now;
+      if (GI && GI.strip) GI.strip(s.game);
+    }
+    return s;
+  }
+  function broadcast() {
+    if (!R) return;
+    const s = publicState();
+    conns.forEach((c) => { if (c.open) try { c.send({ t: "state", s }); } catch (e) { /* dropped */ } });
+    V = s; recvAt = Date.now(); render();
+  }
+  function finish(rows) {
+    clearTimers();
+    R.phase = "results";
+    R.res = rows || R.teams.slice(0, R.teamCount).map((t, i) => ({ name: t.name, s: t.score, label: t.score + " نقطة", c: tc(i) })).sort((a, b) => b.s - a.s);
+    broadcast();
+  }
+  function act(p, a) {
+    const pl = R.players[p]; if (!pl) return;
+    const owner = p === R.owner;
+    switch (a.k) {
+      case "team": if (R.phase === "lobby" && (a.team === -1 || (a.team >= 0 && a.team < R.teamCount))) { pl.team = a.team; broadcast(); } return;
+      case "teams": if (owner && R.phase === "lobby") { R.teamCount = Math.max(2, Math.min(4, a.n | 0)); Object.values(R.players).forEach((x, i) => { if (x.team >= R.teamCount) x.team = i % R.teamCount; }); broadcast(); } return;
+      case "cat": if (owner && R.phase === "lobby") { const i = R.cats.indexOf(a.id); i >= 0 ? R.cats.splice(i, 1) : R.cats.push(a.id); broadcast(); } return;
+      case "bombcfg": if (owner) { Object.assign(R.bomb, a.v); store.set("bombcfg", R.bomb); broadcast(); } return;
+      case "reset": if (owner) { R.teams.forEach((t) => (t.score = 0)); broadcast(); } return;
+      case "lobby": if (owner) { clearTimers(); R.phase = "lobby"; R.game = null; GI = null; broadcast(); } return;
+      case "end": if (owner && R.phase === "play") { if (GI && GI.results) GI.results(); else finish(); } return;
+      case "start": if (owner) startGame(a.id); return;
+      default: if (R.phase === "play" && GI) GI.act(p, a);
+    }
+  }
+  function startGame(id) {
+    if (!R.cats.length) R.cats = J.selectedIds();
+    const players = R.order.filter((p) => R.players[p].on && inGame(R.players[p].team));
+    if (id === "bomb" && players.length < 2) return toast("القنبلة تحتاج لاعبين اثنين على الأقل");
+    clearTimers();
+    R.phase = "play"; R.res = null;
+    GI = MAKERS[id]();
+    broadcast();
+  }
+
+  /* ---------- shared multiple-choice round ---------- */
+  function askMC(g, q, secs, teams) {
+    g.cur = Object.assign(g.cur || {}, { q: q.q, opts: q.opts, ci: q.ci, a: q.a, locked: [], picks: {}, wrong: [], phase: "ask", endsAt: Date.now() + secs * 1000, winner: null, teams: teams || null });
+  }
+  function answerMC(g, p, i, resolve) {
+    const c = g.cur; if (!c || c.phase !== "ask") return;
+    const t = teamOf(p), elig = c.teams || [...Array(R.teamCount).keys()];
+    if (!elig.includes(t) || c.locked.includes(t) || typeof i !== "number") return;
+    c.picks[p] = i;
+    if (i === c.ci) { c.phase = "reveal"; c.winner = t; c.by = pname(p); clearTimers(); resolve(t); }
+    else { c.locked.push(t); c.wrong.push(i); if (c.locked.length >= elig.length) { c.phase = "reveal"; c.winner = null; clearTimers(); resolve(null); } else broadcast(); }
+  }
+  function timeoutMC(g, resolve) { return () => { if (g.cur && g.cur.phase === "ask") { g.cur.phase = "reveal"; g.cur.winner = null; resolve(null); } }; }
+  function stripMC(g) { if (g.cur && g.cur.phase === "ask") { delete g.cur.ci; delete g.cur.a; } }
+  function findPath(owner, team, R5, C5) {
+    const nb = (r, c) => (r % 2 === 0 ? [[r - 1, c - 1], [r - 1, c], [r, c - 1], [r, c + 1], [r + 1, c - 1], [r + 1, c]] : [[r - 1, c], [r - 1, c + 1], [r, c - 1], [r, c + 1], [r + 1, c], [r + 1, c + 1]]).filter(([y, x]) => y >= 0 && y < R5 && x >= 0 && x < C5);
+    const starts = [], isEnd = team === 0 ? (r, c) => c === C5 - 1 : (r) => r === R5 - 1;
+    for (let i = 0; i < R5; i++) { const [r, c] = team === 0 ? [i, 0] : [0, i]; if (owner[r * C5 + c] === team) starts.push([r, c]); }
+    const prev = new Map(), q = [...starts]; starts.forEach(([r, c]) => prev.set(r * C5 + c, -1));
+    while (q.length) {
+      const [r, c] = q.shift();
+      if (isEnd(r, c)) { const path = []; let k = r * C5 + c; while (k !== -1) { path.push(k); k = prev.get(k); } return path; }
+      for (const [y, x] of nb(r, c)) { const k = y * C5 + x; if (owner[k] === team && !prev.has(k)) { prev.set(k, r * C5 + c); q.push([y, x]); } }
+    }
+    return null;
+  }
+  const matchIn = (list, txt) => { const v = norm(txt); if (v.length < 2) return null; return list.find((x) => { const n = norm(x); return n === v || (v.length >= 3 && n.length >= 3 && (n.includes(v) || v.includes(n))); }) || null; };
+  const tenTopics = () => { const t = shuffle(TEN.filter((x) => R.cats.includes(x.c))); return t.length >= 3 ? t : shuffle(TEN); };
+
+  /* ---------- game logic (host) ---------- */
+  const MAKERS = {
+    board() {
+      const ids = shuffle(R.cats).slice(0, 6), PTS = { 1: 200, 2: 400, 3: 600 }, hq = {};
+      const g = { id: "board", turn: 0, turnTeam: 0, cur: null, cols: ids.map((id, ci) => {
+        const seen = new Set();
+        return { name: J.catName(id), tiles: [1, 1, 2, 2, 3, 3].map((l, ti) => { const q = J.drawMC([id], l); if (q) hq[ci + "-" + ti] = q; return { pts: PTS[l], done: !q, by: null }; }) };
+      }) };
+      R.game = g;
+      function resolve(team) {
+        const c = g.cur, t = g.cols[c.c].tiles[c.t];
+        t.done = true; t.by = team; if (team != null) addScore(team, c.pts);
+        broadcast();
+        later(3800, () => { g.cur = null; g.turn = g.turnTeam = (g.turn + 1) % R.teamCount; if (g.cols.every((col) => col.tiles.every((x) => x.done))) finish(); else broadcast(); });
+      }
+      return {
+        strip: stripMC,
+        act(p, a) {
+          if (a.k === "pick") {
+            if (g.cur || teamOf(p) !== g.turn) return;
+            const t = g.cols[a.c] && g.cols[a.c].tiles[a.t]; if (!t || t.done) return;
+            g.cur = { c: a.c, t: a.t, pts: t.pts, cat: g.cols[a.c].name };
+            askMC(g, hq[a.c + "-" + a.t], 30); later(30000, timeoutMC(g, resolve)); broadcast();
+          } else if (a.k === "answer") answerMC(g, p, a.i, resolve);
+        }
+      };
+    },
+
+    ten() {
+      const topics = tenTopics(); let ti = 0, starter = 0;
+      const g = { id: "ten" }; R.game = g;
+      const stealer = () => (g.team + 1) % R.teamCount;
+      function round() { const t = topics[ti++ % topics.length]; Object.assign(g, { topic: t.t, list: t.a, slots: [], strikes: 0, pot: 0, team: starter, turnTeam: starter, phase: "play", last: null, msg: null }); starter = (starter + 1) % R.teamCount; }
+      round();
+      return {
+        strip(s) { if (s.phase !== "done") { s.max = s.list.length; delete s.list; } },
+        act(p, a) {
+          const t = teamOf(p);
+          if (a.k === "next" && g.phase === "done") { round(); return broadcast(); }
+          if (a.k !== "guess") return;
+          const txt = String(a.text || "").trim().slice(0, 40); if (!txt) return;
+          if (!((g.phase === "play" && t === g.team) || (g.phase === "steal" && t === stealer()))) return;
+          const m = matchIn(g.list, txt);
+          if (m && g.slots.some((s) => s.text === m)) { g.last = { text: m, ok: false, dup: true, by: pname(p) }; return broadcast(); }
+          if (g.phase === "play") {
+            if (m) {
+              g.slots.push({ text: m, team: t }); g.pot += 100; g.last = { text: m, ok: true, by: pname(p) };
+              if (g.slots.length >= 10) { addScore(t, g.pot + 500); g.msg = { t: `${R.teams[t].name} كمّلوا العشرة! +${g.pot + 500}`, c: t }; g.phase = "done"; }
+            } else {
+              g.strikes++; g.last = { text: txt, ok: false, by: pname(p) };
+              if (g.strikes >= 3) { g.phase = "steal"; g.turnTeam = stealer(); g.msg = { t: `3 أغلاط! ${R.teams[stealer()].name} عندهم محاولة وحدة يسرقون فيها ${g.pot + 100}`, c: stealer() }; }
+            }
+          } else {
+            const s = stealer();
+            if (m) { g.slots.push({ text: m, team: s }); addScore(s, g.pot + 100); g.msg = { t: `${R.teams[s].name} سرقوا الجولة! +${g.pot + 100}`, c: s }; g.last = { text: m, ok: true, by: pname(p) }; }
+            else { addScore(g.team, g.pot); g.msg = { t: `السرقة فشلت. ${R.teams[g.team].name} ياخذون ${g.pot}`, c: g.team }; g.last = { text: txt, ok: false, by: pname(p) }; }
+            g.phase = "done";
+          }
+          broadcast();
+        }
+      };
+    },
+
+    hex() {
+      const N = 5, letters = shuffle(Object.keys(LETTERS)).slice(0, N * N), hq = letters.map((L) => J.letterMC(L, Math.random() < 0.5 ? 0 : 1));
+      const g = { id: "hex", letters, owner: Array(N * N).fill(null), picker: 0, turnTeam: 0, cur: null, win: null };
+      R.game = g;
+      function resolve(team) {
+        const k = g.cur.k;
+        if (team != null) {
+          g.owner[k] = team; addScore(team, 100);
+          const path = findPath(g.owner, team, N, N);
+          if (path) { g.win = { team, path }; addScore(team, 500); broadcast(); later(3500, () => finish()); return; }
+          g.picker = team;
+        } else g.picker = 1 - g.picker;
+        g.turnTeam = g.picker; broadcast();
+        later(3000, () => { g.cur = null; broadcast(); });
+      }
+      return {
+        strip: stripMC,
+        act(p, a) {
+          if (a.k === "pick") {
+            if (g.cur || g.win || teamOf(p) !== g.picker || g.owner[a.k2] !== null || a.k2 == null) return;
+            g.cur = { k: a.k2, L: letters[a.k2] };
+            askMC(g, hq[a.k2], 20, [0, 1]); later(20000, timeoutMC(g, resolve)); broadcast();
+          } else if (a.k === "answer") answerMC(g, p, a.i, resolve);
+        }
+      };
+    },
+
+    bomb() {
+      const cfg = Object.assign({}, R.bomb);
+      const order = shuffle(R.order.filter((p) => R.players[p].on && inGame(R.players[p].team)));
+      const g = { id: "bomb", order, names: Object.fromEntries(order.map((p) => [p, pname(p)])), booms: {}, out: {}, round: 1, rounds: cfg.rounds, elim: cfg.elim, holder: order[0], phase: "ready", heat: 0, q: null, last: null, victim: null, over: false };
+      R.game = g;
+      let hq = null;
+      const alive = () => g.order.filter((p) => !g.out[p]);
+      const nextAlive = (p) => { const i = g.order.indexOf(p); for (let k = 1; k <= g.order.length; k++) { const q = g.order[(i + k) % g.order.length]; if (!g.out[q]) return q; } return p; };
+      const newQ = () => { hq = J.drawMC(R.cats, g.round < 3 ? 1 : 2) || J.drawMC(R.cats, 1); g.q = { q: hq.q, opts: hq.opts, n: (g.q ? g.q.n : 0) + 1 }; };
+      function explode() {
+        const v = g.holder; g.booms[v] = (g.booms[v] || 0) + 1; if (g.elim) g.out[v] = true;
+        g.phase = "boom"; g.victim = v; g.q = null; hq = null; g.heat = 0;
+        g.over = g.elim ? alive().length <= 1 : g.round >= g.rounds;
+        broadcast();
+      }
+      const rows = () => g.order.map((p) => ({ name: g.names[p], s: (g.out[p] ? -100 : 0) - (g.booms[p] || 0), label: g.out[p] ? "طلع · " + (g.booms[p] || 0) + " انفجار" : (g.booms[p] || 0) + " انفجار", c: g.booms[p] ? "var(--coral)" : "var(--teal)" })).sort((a, b) => b.s - a.s);
+      return {
+        results: () => finish(rows()),
+        act(p, a) {
+          if (a.k === "light" && g.phase === "ready") {
+            const [lo, hi] = J.BOMB_DUR[cfg.dur] || J.BOMB_DUR.mid, dur = (lo + Math.random() * (hi - lo)) * 1000;
+            g.phase = "live"; g.last = null; newQ();
+            later(dur, explode); later(dur * 0.45, () => { g.heat = 1; broadcast(); }); later(dur * 0.75, () => { g.heat = 2; broadcast(); });
+            broadcast();
+          } else if (a.k === "answer" && g.phase === "live" && p === g.holder && hq) {
+            if (a.i === hq.ci) { g.last = { ok: true, by: g.names[p] }; g.holder = nextAlive(p); }
+            else g.last = { ok: false, by: g.names[p] };
+            newQ(); broadcast();
+          } else if (a.k === "next" && g.phase === "boom") {
+            if (g.over) return finish(rows());
+            g.round++; g.phase = "ready"; g.holder = nextAlive(g.victim); g.victim = null; g.last = null; broadcast();
+          }
+        }
+      };
+    },
+
+    auction() {
+      const topics = tenTopics(); let ti = 0;
+      const g = { id: "auction" }; R.game = g;
+      function round() { const t = topics[ti++ % topics.length]; clearTimers(); Object.assign(g, { topic: t.t, list: t.a, bid: 2, leader: null, turnTeam: null, phase: "bid", found: [], endsAt: null, msg: null, last: null }); }
+      function go() { g.phase = "go"; g.endsAt = Date.now() + 60000; later(60000, lose); broadcast(); }
+      function win() { clearTimers(); g.endsAt = null; addScore(g.leader, g.bid * 100); g.msg = { t: `${R.teams[g.leader].name} ثبتوا ${g.bid}! +${g.bid * 100}`, c: g.leader }; g.phase = "done"; broadcast(); }
+      function lose() { if (g.phase !== "go") return; clearTimers(); g.endsAt = null; for (let i = 0; i < R.teamCount; i++) if (i !== g.leader) addScore(i, g.bid * 50); g.msg = { t: `${R.teams[g.leader].name} ما ثبتوا. كل فريق ثاني ياخذ ${g.bid * 50}`, c: "var(--coral)" }; g.phase = "done"; broadcast(); }
+      round();
+      return {
+        strip(s) { s.max = (s.list || []).length; if (s.phase !== "done") delete s.list; },
+        act(p, a) {
+          const t = teamOf(p);
+          if (a.k === "bid" && g.phase === "bid" && inGame(t) && t !== g.leader) {
+            g.bid = Math.min(g.list.length, g.bid + (a.n === 2 ? 2 : 1)); g.leader = g.turnTeam = t;
+            clearTimers(); g.endsAt = Date.now() + 10000; later(10000, go); broadcast();
+          } else if (a.k === "skip" && g.phase === "bid" && g.leader == null) { round(); broadcast(); }
+          else if (a.k === "guess" && g.phase === "go" && t === g.leader) {
+            const m = matchIn(g.list, String(a.text || "").slice(0, 40));
+            if (m && !g.found.includes(m)) { g.found.push(m); g.last = { text: m, ok: true }; if (g.found.length >= g.bid) return win(); }
+            else g.last = { text: String(a.text || "").slice(0, 40), ok: false, dup: !!m };
+            broadcast();
+          } else if (a.k === "next" && g.phase === "done") { round(); broadcast(); }
+        }
+      };
+    },
+
+    ladder() {
+      const g = { id: "ladder", team: 0, turnTeam: 0, step: 0, phase: "idle", cur: null, msg: null };
+      R.game = g;
+      const unbanked = () => (g.step > 0 ? STEPS[g.step - 1] : 0);
+      function resolve(team) {
+        if (team != null) {
+          g.step++;
+          if (g.step >= STEPS.length) { addScore(g.team, STEPS[STEPS.length - 1]); g.msg = { t: `${R.teams[g.team].name} وصلوا القمة! +${STEPS[STEPS.length - 1]}`, c: g.team }; g.phase = "done"; }
+          else g.phase = "choice";
+        } else { g.msg = { t: `طحتوا! راحت ${unbanked()} نقطة.`, c: "var(--coral)" }; g.step = 0; g.phase = "fell"; }
+        broadcast();
+      }
+      return {
+        strip: stripMC,
+        act(p, a) {
+          const t = teamOf(p);
+          if (a.k === "draw" && t === g.team && (g.phase === "idle" || g.phase === "choice")) {
+            const q = J.drawMC(R.cats, g.step < 2 ? 1 : g.step < 4 ? 2 : 3); g.cur = {};
+            askMC(g, q, 25, [g.team]); g.phase = "ask"; later(25000, timeoutMC(g, resolve)); broadcast();
+          } else if (a.k === "answer" && g.phase === "ask") answerMC(g, p, a.i, resolve);
+          else if (a.k === "bank" && t === g.team && g.phase === "choice") { const v = unbanked(); addScore(g.team, v); g.msg = { t: `${R.teams[g.team].name} حفظوا ${v} نقطة.`, c: g.team }; g.phase = "done"; broadcast(); }
+          else if (a.k === "next" && (g.phase === "fell" || g.phase === "done")) { g.team = g.turnTeam = (g.team + 1) % R.teamCount; g.step = 0; g.phase = "idle"; g.cur = null; g.msg = null; broadcast(); }
+        }
+      };
+    }
+  };
+
+  /* ---------- views (everyone) ---------- */
+  const me = () => (V && V.players[pid]) || { team: -1, name: myName };
+  const myTeam = () => me().team;
+  const isOwner = () => V && V.owner === pid;
+  const tName = (i) => (V.teams[i] ? V.teams[i].name : "");
+  const pill = (i, label) => h("span", { class: "turn-pill", style: `--c:${tc(i)}` }, h("i", { "aria-hidden": "true" }), (label || "") + tName(i));
+  const leftEl = (ms) => h("b", { class: "num", "data-left": ms, "data-at": recvAt }, Math.max(0, Math.ceil(ms / 1000)));
+  let prevKey = "";
+
+  function render() {
+    if (!V) return renderEntry();
+    // keep a half-typed answer across updates
+    const ae = document.activeElement, keep = ae && ae.id && body().contains(ae) ? { id: ae.id, v: ae.value } : null;
+    const b = body(); b.innerHTML = "";
+    const game = V.game, def = game && J.GAMES.find((x) => x.id === game.id);
+    $("#onlineTitle").textContent = V.phase === "lobby" ? "الغرفة " + V.code : def ? def.name : "النتيجة";
+    $("#online").style.setProperty("--c", def ? def.c : "var(--gold)");
+    const sc = $("#onlineScores"); sc.innerHTML = "";
+    if (!(game && game.id === "bomb" && V.phase === "play")) V.teams.slice(0, V.teamCount).forEach((t, i) => sc.append(h("span", { class: "chip-score" + (game && game.turnTeam === i && V.phase === "play" ? " is-turn" : ""), style: `--c:${tc(i)}` }, h("span", { class: "dot", "aria-hidden": "true" }, t.name.replace(/^ال/, "").charAt(0)), t.name, h("b", { class: "num" }, t.score))));
+    if (V.phase === "lobby") viewLobby(b);
+    else if (V.phase === "results") viewResults(b);
+    else if (game) VIEWS[game.id](b, game);
+    if (keep) { const el = document.getElementById(keep.id); if (el && !el.disabled) { el.value = keep.v; el.focus({ preventScroll: true }); } }
+    sounds();
+    manageTick();
+  }
+  function sounds() {
+    const g = V.game, c = g && g.cur;
+    const key = [V.phase, g && g.id, c && c.phase, c && c.winner, g && g.phase, g && g.last && JSON.stringify(g.last), g && g.q && g.q.n].join("|");
+    if (key === prevKey) return;
+    const old = prevKey; prevKey = key;
+    if (!old) return;
+    if (V.phase === "results" && !old.startsWith("results")) { sfx.win(); J.confetti(); return; }
+    if (c && c.phase === "reveal" && !old.includes("|reveal|")) { c.winner === myTeam() ? sfx.good() : sfx.bad(); return; }
+    if (g && g.id === "bomb" && g.phase === "boom") { sfx.boom(); return; }
+    if (g && g.last && !old.includes(JSON.stringify(g.last))) g.last.ok ? sfx.good() : sfx.bad();
+  }
+  let tickT = null;
+  function stopTick() { clearTimeout(tickT); tickT = null; }
+  function manageTick() {
+    const g = V && V.game;
+    const live = V && V.phase === "play" && g && g.id === "bomb" && g.phase === "live";
+    if (!live) return stopTick();
+    if (tickT) return;
+    const loop = () => { const gg = V && V.game; if (!(V && V.phase === "play" && gg && gg.id === "bomb" && gg.phase === "live")) return stopTick(); sfx.tick(); tickT = setTimeout(loop, [700, 420, 200][gg.heat || 0]); };
+    loop();
+  }
+  setInterval(() => {
+    document.querySelectorAll("#onlineBody [data-left]").forEach((el) => {
+      const s = Math.max(0, Math.ceil((+el.dataset.left - (Date.now() - +el.dataset.at)) / 1000));
+      if (el.textContent !== String(s)) el.textContent = s;
+    });
+  }, 250);
+
+  function viewLobby(b) {
+    const link = location.origin + location.pathname + "#room-" + V.code;
+    const copyBtn = h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => {
+      const done = () => toast("انسخ الرابط");
+      try { navigator.clipboard.writeText(link).then(done, () => toast(link)); } catch (e) { toast(link); }
+    } }, "انسخ رابط الغرفة");
+    b.append(h("div", { class: "panel", style: "align-items:center;text-align:center;margin-bottom:20px" },
+      h("span", { class: "muted", style: "font-weight:600" }, "رمز الغرفة"),
+      h("span", { class: "room-code" }, V.code),
+      h("p", { class: "muted", style: "font-size:.92rem" }, "الباقين يفتحون الموقع ويضغطون \"العب من الجوالات\" ويكتبون الرمز، أو يفتحون الرابط مباشرة."),
+      copyBtn));
+
+    const teams = h("div", { class: "lobby-teams" });
+    for (let i = 0; i < V.teamCount; i++) {
+      const members = V.order.filter((p) => V.players[p].team === i);
+      teams.append(h("div", { class: "lteam" + (myTeam() === i ? " mine" : ""), style: `--c:${tc(i)}` },
+        h("h4", {}, V.teams[i].name),
+        h("ul", {}, members.map((p) => h("li", { class: V.players[p].on ? "" : "off" }, V.players[p].name + (p === pid ? " (أنت)" : "") + (p === V.owner ? " ★" : "")))),
+        myTeam() !== i ? h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => send({ k: "team", team: i }) }, "انضم") : h("span", { class: "muted", style: "font-size:.85rem" }, "فريقك")));
+    }
+    const spect = V.order.filter((p) => V.players[p].team === -1);
+    b.append(h("div", { class: "band-head", style: "margin-bottom:12px" }, h("div", {}, h("h2", { style: "font-size:1.8rem" }, "الفرق"), h("p", {}, "اختار فريقك. القنبلة تنلعب أفراد."))),
+      teams,
+      h("div", { class: "status-line", style: "margin:12px 0 28px" },
+        h("span", { class: "muted" }, spect.length ? "يتفرجون: " + spect.map((p) => V.players[p].name).join("، ") : ""),
+        myTeam() !== -1 ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => send({ k: "team", team: -1 }) }, "أبي أتفرج بس") : null));
+
+    if (!isOwner()) {
+      b.append(h("div", { class: "notice" }, "استنوا " + V.players[V.owner].name + " يختار اللعبة."));
+      return;
+    }
+    const seg = (label, val, opts, fn) => h("div", { class: "field" }, h("label", {}, label), h("div", { class: "chips" }, opts.map(([v, t]) => h("button", { class: "cat-chip", type: "button", "aria-pressed": v === val ? "true" : "false", onclick: () => fn(v) }, t))));
+    b.append(h("div", { class: "online-grid", style: "margin-bottom:24px" },
+      h("div", { class: "panel" }, h("h3", { style: "font-size:1.4rem" }, "إعدادات الغرفة"),
+        seg("عدد الفرق", V.teamCount, [[2, "2"], [3, "3"], [4, "4"]], (n) => send({ k: "teams", n })),
+        h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => send({ k: "reset" }) }, "صفّر النقاط")),
+      h("div", { class: "panel" }, h("h3", { style: "font-size:1.4rem" }, "القنبلة"),
+        seg("المدة", V.bomb.dur, [["short", "قصيرة"], ["mid", "متوسطة"], ["long", "طويلة"]], (v) => send({ k: "bombcfg", v: { dur: v } })),
+        seg("الجولات", V.bomb.rounds, [[3, "3"], [5, "5"], [10, "10"]], (v) => send({ k: "bombcfg", v: { rounds: v } })),
+        seg("اللي تنفجر عنده", V.bomb.elim, [[false, "يكمل"], [true, "يطلع"]], (v) => send({ k: "bombcfg", v: { elim: v } })))));
+    const cats = h("div", { class: "chips" });
+    CATS.forEach((c) => cats.append(h("button", { class: "cat-chip", type: "button", "aria-pressed": V.cats.includes(c.id) ? "true" : "false", onclick: () => send({ k: "cat", id: c.id }) }, c.name)));
+    b.append(h("div", { class: "panel", style: "margin-bottom:24px" }, h("h3", { style: "font-size:1.4rem" }, "الأقسام (" + V.cats.length + ")"), cats));
+    const games = h("div", { class: "games" });
+    J.GAMES.forEach((g) => games.append(h("button", { class: "game-card", type: "button", style: `--c:${g.c}`, onclick: () => send({ k: "start", id: g.id }) },
+      h("div", { class: "art", html: J.ART[g.id]() }), h("div", { class: "body" }, h("h3", {}, g.name), h("p", {}, "ابدأ اللعبة لكل اللي في الغرفة")))));
+    b.append(h("h2", { style: "font-size:1.8rem;margin-bottom:14px" }, "اختر اللعبة"), games);
+  }
+
+  function viewResults(b) {
+    const rows = V.res || [];
+    const tie = rows.length > 1 && rows[0].s === rows[1].s;
+    b.append(h("div", { class: "panel results", style: "max-width:640px;margin-inline:auto" },
+      h("h2", {}, tie ? "تعادل!" : "الفايز: " + (rows[0] ? rows[0].name : "")),
+      h("div", { class: "standings" }, rows.map((r, i) => h("div", { class: "standing", style: `--c:${r.c}` }, h("span", { class: "rank num" }, i + 1), r.name, h("span", { class: "s" }, r.label)))),
+      isOwner() ? h("div", { class: "q-row", style: "justify-content:center" },
+        V.game ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "start", id: V.game.id }) }, "نفس اللعبة مرة ثانية") : null,
+        h("button", { class: "btn btn-ghost", type: "button", onclick: () => send({ k: "lobby" }) }, "رجوع للغرفة"))
+        : h("p", { class: "muted" }, "صاحب الغرفة يختار اللعبة الجاية.")));
+  }
+
+  const ownerBar = () => (isOwner() ? h("div", { class: "q-row", style: "margin-top:28px" },
+    h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => send({ k: "end" }) }, "إنهاء اللعبة"),
+    h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => send({ k: "lobby" }) }, "رجوع للغرفة")) : "");
+
+  function qPanel(c, head) {
+    const mt = myTeam(), elig = c.teams || [...Array(V.teamCount).keys()];
+    const can = c.phase === "ask" && elig.includes(mt) && !c.locked.includes(mt);
+    const opts = h("div", { class: "opts" });
+    c.opts.forEach((o, i) => {
+      let cls = "opt";
+      if (c.phase === "reveal" && i === c.ci) cls += " correct";
+      else if (c.wrong.includes(i)) cls += " wrong";
+      if (c.picks[pid] === i) cls += " mine";
+      opts.append(h("button", { class: cls, type: "button", disabled: !can || null, onclick: () => send({ k: "answer", i }) }, o));
+    });
+    let status;
+    if (c.phase === "ask") status = !elig.includes(mt) ? "تتفرج على هذا السؤال" : c.locked.includes(mt) ? "فريقكم جاوب غلط، استنوا الباقين" : "أول فريق يجاوب صح ياخذ النقاط. لكل فريق محاولة وحدة.";
+    else status = c.winner != null ? `${tName(c.winner)} جاوبوا صح${c.by ? " (" + c.by + ")" : ""}` : "محد جاوب صح. الإجابة: " + c.a;
+    return h("div", { class: "panel" },
+      h("div", { class: "q-head" }, h("span", {}, head || ""), c.phase === "ask" ? h("span", { class: "pts" }, leftEl(c.left)) : null),
+      h("p", { class: "q-text", style: "margin:6px 0" }, c.q), opts,
+      h("p", { class: "feed" + (c.phase === "reveal" ? (c.winner === mt ? " ok" : " bad") : "") }, status));
+  }
+
+  function guessForm(label, ph) {
+    const inp = h("input", { class: "input", id: "o-guess", placeholder: ph || "اكتب إجابة", autocomplete: "off", maxlength: "40" });
+    return h("form", { class: "field", onsubmit: (e) => { e.preventDefault(); const v = inp.value.trim(); if (v) { send({ k: "guess", text: v }); inp.value = ""; } inp.focus(); } },
+      h("label", { for: "o-guess" }, label), h("div", { class: "q-row", style: "flex-wrap:nowrap" }, inp, h("button", { class: "btn btn-gold", type: "submit" }, "أرسل")));
+  }
+
+  const VIEWS = {
+    board(b, g) {
+      if (g.cur) { b.append(qPanel(g.cur, g.cur.cat + " · " + g.cur.pts), ownerBar()); return; }
+      const mine = myTeam() === g.turn;
+      b.append(h("div", { class: "turn-bar" }, pill(g.turn, "الدور على "), h("span", { class: "muted", style: "font-weight:600" }, mine ? "دوركم! اختاروا سؤال" : "ينتظرون " + tName(g.turn) + " يختارون")));
+      const board = h("div", { class: "board", style: `--n:${g.cols.length}` });
+      g.cols.forEach((col, ci) => {
+        const c = h("div", { class: "bcol" }, h("h3", {}, col.name));
+        for (let r = 0; r < 3; r++) {
+          const row = h("div", { class: "brow" });
+          [r * 2, r * 2 + 1].forEach((ti) => { const t = col.tiles[ti]; row.append(h("button", { class: "tile num" + (t.done ? " done" + (t.by == null ? " none" : "") : ""), type: "button", style: t.done && t.by != null ? `--c:${tc(t.by)}` : null, disabled: t.done || !mine || null, "aria-label": col.name + " " + t.pts, onclick: () => send({ k: "pick", c: ci, t: ti }) }, t.done ? (t.by == null ? "—" : tName(t.by).replace(/^ال/, "").charAt(0)) : t.pts)); });
+          c.append(row);
+        }
+        board.append(c);
+      });
+      b.append(board, ownerBar());
+    },
+
+    ten(b, g) {
+      const st = g.phase === "steal" ? (g.team + 1) % V.teamCount : g.team;
+      const mine = myTeam() === st && g.phase !== "done";
+      const slots = h("div", { class: "slots" });
+      const rest = g.list ? g.list.filter((x) => !g.slots.some((s) => s.text === x)) : [];
+      let rk = 0;
+      for (let i = 0; i < 10; i++) {
+        const s = g.slots[i];
+        if (s) slots.append(h("div", { class: "slot filled", style: `--c:${tc(s.team)}` }, h("i", {}, i + 1), s.text));
+        else if (g.phase === "done" && rest[rk]) slots.append(h("div", { class: "slot revealed" }, h("i", {}, i + 1), rest[rk++]));
+        else slots.append(h("div", { class: "slot" }, h("i", {}, i + 1)));
+      }
+      const strikes = h("div", { class: "strikes" }); for (let i = 0; i < 3; i++) strikes.append(h("span", { class: i < g.strikes ? "on" : "" }, "✕"));
+      const panel = h("div", { class: "panel" },
+        g.phase === "done" ? h("span", { class: "muted", style: "font-weight:700" }, "انتهت الجولة") : pill(st, g.phase === "steal" ? "فرصة سرقة: " : "الدور على "),
+        h("div", { class: "pot" }, strikes, h("div", { style: "text-align:end" }, h("span", { class: "muted", style: "font-size:.85rem;display:block" }, "نقاط الجولة"), h("b", { class: "num" }, g.pot))),
+        g.last ? h("p", { class: "feed " + (g.last.ok ? "ok" : "bad") }, `${g.last.by ? g.last.by + ": " : ""}${g.last.text} ${g.last.ok ? "✓" : g.last.dup ? "(مكررة)" : "✕"}`) : null,
+        g.msg ? h("div", { class: "notice", style: `--c:${typeof g.msg.c === "number" ? tc(g.msg.c) : g.msg.c}` }, g.msg.t) : null,
+        mine ? guessForm(g.phase === "steal" ? "إجابة السرقة (محاولة وحدة)" : "اكتب إجابة") : g.phase !== "done" ? h("p", { class: "muted" }, tName(st) + " يكتبون...") : null,
+        g.phase === "done" ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "next" }) }, "الموضوع التالي") : null,
+        h("p", { class: "muted", style: "font-size:.85rem" }, "الموقع يطابق الإجابة مع قائمته. كل صح بـ100، والعشرة كاملة +500."));
+      b.append(h("div", { class: "ten-layout" }, h("div", {}, h("p", { class: "muted", style: "font-weight:600" }, "اذكروا 10 من:"), h("h2", { class: "ten-topic" }, g.topic), slots), panel), ownerBar());
+    },
+
+    hex(b, g) {
+      const mine = myTeam() === g.picker && !g.cur && !g.win;
+      const board = h("div", { class: "hex-board", style: `--ca:${tc(0)};--cb:${tc(1)}` }, h("span", { class: "edge l" }), h("span", { class: "edge r" }), h("span", { class: "edge t" }), h("span", { class: "edge b" }));
+      const grid = h("div", { class: "hexgrid" });
+      J.hexLayout(grid, 5, 5, (r, c, el) => {
+        const k = r * 5 + c, o = g.owner[k];
+        el.className = "cell-btn" + (o === 0 ? " a" : o === 1 ? " b" : "") + (g.win && g.win.path.includes(k) ? " win" : "") + (g.cur && g.cur.k === k ? " win" : "");
+        el.type = "button"; el.setAttribute("aria-label", "حرف " + g.letters[k]);
+        if (o != null || !mine) el.disabled = true;
+        el.append(h("span", {}, g.letters[k]));
+        el.onclick = () => send({ k: "pick", k2: k });
+      }, "button");
+      board.append(grid);
+      const side = h("div", { style: "display:grid;gap:16px" });
+      if (g.cur) side.append(qPanel(g.cur, "حرف " + g.cur.L));
+      else side.append(h("div", { class: "panel" },
+        g.win ? h("div", { class: "notice", style: `--c:${tc(g.win.team)}` }, tName(g.win.team) + " وصّلوا وفازوا!") : pill(g.picker, "يختار الحرف: "),
+        h("p", { class: "muted" }, mine ? "اختاروا حرف من الخلية." : "استنوا " + tName(g.picker) + " يختارون."),
+        h("div", { class: "legend" }, h("div", { style: `--c:${tc(0)}` }, h("i"), tName(0) + ": يمين ↔ يسار"), h("div", { style: `--c:${tc(1)}` }, h("i"), tName(1) + ": فوق ↕ تحت")),
+        V.teamCount > 2 ? h("p", { class: "muted", style: "font-size:.85rem" }, "الخلية للفريقين الأوليين، والباقين يتفرجون.") : null));
+      b.append(h("div", { class: "hex-layout" }, board, side), ownerBar());
+    },
+
+    bomb(b, g) {
+      const holder = g.names[g.holder] || "", iHold = g.holder === pid && g.phase === "live";
+      const svg = `<svg class="bomb-svg${g.phase === "live" ? " ticking" + (g.heat === 2 ? " fast" : "") : ""}" viewBox="0 0 200 200" aria-hidden="true" style="max-width:${iHold ? 120 : 220}px"><circle cx="96" cy="118" r="66" class="f-raised"/><circle cx="72" cy="94" r="14" class="f-line"/><rect x="80" y="40" width="34" height="22" rx="4" class="f-line"/><path d="M97 40 C 104 18, 140 10, 156 26" fill="none" stroke-width="6" class="s-muted" stroke-linecap="round"/>${g.phase === "live" ? '<g class="spark" style="transform-box:fill-box"><circle cx="160" cy="28" r="13" class="f-coral"/><circle cx="160" cy="28" r="6" class="f-gold"/></g>' : '<circle cx="160" cy="28" r="7" class="f-line"/>'}</svg>`;
+      const stage = h("div", { class: "bomb-stage" }, h("p", { class: "muted", style: "font-weight:600" }, `الجولة ${g.round}${g.elim ? "" : " من " + g.rounds}`), h("div", { html: svg }));
+      if (g.phase === "ready") {
+        stage.append(h("p", { class: "holder" }, "تبدأ عند", h("b", {}, holder)), h("p", { class: "muted" }, "اللي عنده القنبلة يجاوب سؤال بخيارات. الصح يمرّرها للي بعده، والغلط يخليها عنده. وقت الانفجار مخفي."),
+          h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "light" }) }, "شغّل القنبلة"));
+      } else if (g.phase === "live") {
+        if (iHold) {
+          stage.append(h("p", { class: "big-msg", style: "color:var(--coral)" }, "القنبلة عندك!"), h("p", { class: "q-text", style: "margin:0;font-size:clamp(1.3rem,4vw,1.8rem)" }, g.q.q));
+          const box = h("div", { class: "opts" });
+          g.q.opts.forEach((o, i) => box.append(h("button", { class: "opt", type: "button", onclick: (e) => { box.querySelectorAll("button").forEach((x) => (x.disabled = true)); e.currentTarget.classList.add("mine"); send({ k: "answer", i }); } }, o)));
+          stage.append(box);
+        } else stage.append(h("p", { class: "holder", "aria-live": "polite" }, "القنبلة عند", h("b", {}, holder)));
+        if (g.last) stage.append(h("p", { class: "feed " + (g.last.ok ? "ok" : "bad") }, g.last.by + (g.last.ok ? " جاوب صح ومرّرها" : " غلط، القنبلة باقية عنده")));
+      } else {
+        stage.append(h("h2", { class: "big-msg", style: "color:var(--coral)" }, "بووووم!"), h("p", { style: "font-size:1.3rem;font-weight:700" }, "انفجرت عند " + (g.names[g.victim] || "") + (g.elim ? " وطلع" : "")),
+          h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "next" }) }, g.over ? "شوف النتيجة" : "الجولة التالية"));
+      }
+      const list = h("div", { class: "players" });
+      g.order.forEach((p) => list.append(h("div", { class: "player-row" + (p === g.holder && g.phase === "live" ? " cur" : ""), style: g.out[p] ? "opacity:.45" : null },
+        h("span", { style: "flex:1;font-weight:700;padding:6px 4px" }, g.names[p] + (p === pid ? " (أنت)" : "")), h("span", { class: "booms" }, g.out[p] ? "طلع" : g.booms[p] ? "💥 " + g.booms[p] : ""))));
+      b.append(h("div", { class: "bomb-layout" }, stage, h("div", { class: "panel" }, h("h3", { style: "font-size:1.4rem" }, "اللاعبين"), list)), ownerBar());
+    },
+
+    auction(b, g) {
+      const mt = myTeam();
+      b.append(h("p", { class: "muted", style: "font-weight:600" }, "الموضوع"), h("h2", { class: "ten-topic" }, g.topic));
+      if (g.phase === "bid") {
+        const can = mt >= 0 && mt < V.teamCount && mt !== g.leader;
+        b.append(h("div", { class: "auction-layout" },
+          h("div", { class: "panel", style: "align-items:center;text-align:center" },
+            h("span", { class: "muted", style: "font-weight:600" }, "أعلى مزايدة"),
+            h("span", { class: "big-num num" }, g.leader == null ? "—" : g.bid),
+            h("span", { style: "font-weight:700;font-size:1.15rem" }, g.leader == null ? "محد زايد للحين" : tName(g.leader) + " يقولون يقدرون يذكرون " + g.bid),
+            g.leader != null ? h("span", { class: "muted" }, "يرسى بعد ", leftEl(g.left), " ثانية إذا محد زايد") : null,
+            h("span", { class: "muted", style: "font-size:.85rem" }, "الحد الأعلى " + g.max)),
+          h("div", { class: "panel" },
+            can ? h("div", { class: "q-row" },
+              h("button", { class: "btn btn-gold", type: "button", disabled: g.bid >= g.max && g.leader != null || null, onclick: () => send({ k: "bid", n: 1 }) }, "زايد " + Math.min(g.max, g.bid + 1)),
+              h("button", { class: "btn btn-soft", type: "button", disabled: g.bid + 1 >= g.max || null, onclick: () => send({ k: "bid", n: 2 }) }, "+2"))
+              : h("p", { class: "muted" }, mt === g.leader ? "أنتم الأعلى. استنوا لين يرسى." : "تتفرج على المزايدة."),
+            g.leader == null ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => send({ k: "skip" }) }, "موضوع ثاني") : null,
+            h("p", { class: "muted", style: "font-size:.85rem" }, "اللي يرسى عليه عنده دقيقة يكتب العدد. ينجح: العدد × 100. يفشل: كل فريق ثاني ياخذ العدد × 50."))));
+      } else if (g.phase === "go") {
+        const mine = mt === g.leader;
+        b.append(h("div", { class: "auction-layout" },
+          h("div", { class: "panel", style: "align-items:center;text-align:center" }, pill(g.leader, "يكتبون الحين: "),
+            h("span", { class: "big-num num" }, leftEl(g.left)),
+            h("div", { class: "counter" }, h("b", { class: "num" }, g.found.length), h("span", { class: "num" }, "/ " + g.bid))),
+          h("div", { class: "panel" },
+            mine ? guessForm("اكتب إجابة") : h("p", { class: "muted" }, tName(g.leader) + " يكتبون..."),
+            g.last ? h("p", { class: "feed " + (g.last.ok ? "ok" : "bad") }, g.last.text + (g.last.ok ? " ✓" : g.last.dup ? " (مكررة)" : " ✕")) : null,
+            h("div", { class: "chips" }, g.found.map((f) => h("span", { class: "tag new", style: `--c:${tc(g.leader)}` }, f))))));
+      } else {
+        b.append(h("div", { class: "panel", style: "max-width:680px" },
+          h("div", { class: "notice", style: `--c:${typeof g.msg.c === "number" ? tc(g.msg.c) : g.msg.c}` }, g.msg.t),
+          g.list ? h("p", { class: "muted" }, "إجابات القائمة: " + g.list.join("، ")) : null,
+          h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "next" }) }, "الموضوع التالي")));
+      }
+      b.append(ownerBar());
+    },
+
+    ladder(b, g) {
+      const mine = myTeam() === g.team, unb = g.step > 0 ? STEPS[g.step - 1] : 0;
+      const ladder = h("div", { class: "ladder", style: `--c:${tc(g.team)}` });
+      STEPS.forEach((v, i) => ladder.append(h("div", { class: "rung" + (i < g.step ? " passed" : "") + (i === g.step && g.phase !== "fell" ? " cur" : "") }, h("span", {}, "الدرجة " + (i + 1)), h("b", { class: "num" }, v))));
+      const panel = h("div", { style: "display:grid;gap:16px" }, h("div", { class: "turn-bar", style: "margin:0" }, pill(g.team, "الدور على "), h("span", { class: "muted", style: "font-weight:600" }, "غير محفوظ: " + unb)));
+      if (g.cur && (g.phase === "ask" || g.phase === "choice" || g.phase === "fell")) panel.append(qPanel(g.cur, "الدرجة " + Math.min(6, g.step + (g.phase === "choice" ? 0 : 1))));
+      if (g.phase === "idle") panel.append(h("div", { class: "panel" }, h("p", { class: "q-text", style: "font-size:1.5rem;margin:0" }, "الدرجة الجاية بـ" + STEPS[g.step] + " نقطة"),
+        mine ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "draw" }) }, "اسحب سؤال") : h("p", { class: "muted" }, "استنوا " + tName(g.team) + ".")));
+      if (g.phase === "choice") panel.append(h("div", { class: "panel" }, h("div", { class: "notice", style: `--c:${tc(g.team)}` }, `صح! معكم ${unb} نقطة غير محفوظة.`),
+        mine ? h("div", { class: "q-row" }, h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "draw" }) }, "كمّل (" + STEPS[g.step] + ")"), h("button", { class: "btn btn-ghost", type: "button", onclick: () => send({ k: "bank" }) }, "احفظ " + unb)) : h("p", { class: "muted" }, tName(g.team) + " يقررون: يكملون ولا يحفظون؟")));
+      if (g.phase === "fell" || g.phase === "done") panel.append(h("div", { class: "panel" }, h("div", { class: "notice", style: `--c:${typeof g.msg.c === "number" ? tc(g.msg.c) : g.msg.c}` }, g.msg.t),
+        h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "next" }) }, "الدور التالي")));
+      b.append(h("div", { class: "ladder-layout" }, ladder, panel), ownerBar());
+    }
+  };
+
+  /* open straight into a room from a shared link: #room-ABCD */
+  const m = location.hash.match(/^#room-([A-Za-z]{4})$/);
+  if (m) open(m[1].toUpperCase());
+})();
