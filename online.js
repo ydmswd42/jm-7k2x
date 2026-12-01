@@ -132,6 +132,7 @@
     if (s.game) {
       if (R.game.endsAt) s.game.left = R.game.endsAt - now;
       if (R.game.cur && R.game.cur.endsAt) s.game.cur.left = R.game.cur.endsAt - now;
+      if (R.game.duel && R.game.duel.endsAt) s.game.duel.left = R.game.duel.endsAt - now;
       if (GI && GI.strip) GI.strip(s.game);
     }
     return s;
@@ -167,6 +168,7 @@
     if (!R.cats.length) R.cats = J.selectedIds();
     const players = R.order.filter((p) => R.players[p].on && inGame(R.players[p].team));
     if (id === "bomb" && players.length < 2) return toast("القنبلة تحتاج لاعبين اثنين على الأقل");
+    if (id === "survive" && new Set(players.map((p) => R.players[p].team)).size < 2) return toast("البقاء يحتاج لاعبين من فريقين على الأقل");
     clearTimers();
     R.phase = "play"; R.res = null;
     GI = MAKERS[id]();
@@ -381,13 +383,92 @@
     }
   };
 
+  MAKERS.survive = function () {
+    const parts = R.order.filter((p) => R.players[p].on && inGame(R.players[p].team));
+    const g = { id: "survive", round: 0, stage: 0, names: {}, team: {}, alive: {}, phase: "ask", cur: null, msg: null, outNow: [], winner: null, turnTeam: null };
+    parts.forEach((p) => { g.names[p] = pname(p); g.team[p] = teamOf(p); g.alive[p] = true; });
+    R.game = g;
+    let hq = null;
+    const aliveList = () => parts.filter((p) => g.alive[p]);
+    function ask() {
+      g.stage = J.svStage(g.round);
+      const secs = J.svSecs(g.round);
+      hq = J.svQ(R.cats, g.stage);
+      g.cur = { q: hq.q, opts: hq.opts, picks: {}, endsAt: Date.now() + secs * 1000 };
+      g.phase = "ask"; g.outNow = []; g.msg = null;
+      later(secs * 1000, resolve); broadcast();
+    }
+    function resolve() {
+      if (g.phase !== "ask") return;
+      clearTimers();
+      const al = aliveList(), fails = al.filter((p) => g.cur.picks[p] !== hq.ci);
+      g.cur.ci = hq.ci; g.cur.a = hq.a; g.cur.endsAt = null; g.phase = "reveal";
+      if (fails.length && fails.length === al.length) g.msg = "كل الباقين غلطوا، ترجعون كلكم وتكملون";
+      else { fails.forEach((p) => (g.alive[p] = false)); g.outNow = fails.map((p) => g.names[p]); }
+      const teams = new Set(aliveList().map((p) => g.team[p]));
+      if (teams.size <= 1) { const w = [...teams][0]; g.winner = w == null ? null : w; if (w != null) addScore(w, 1000); g.phase = "done"; broadcast(); later(4500, () => finish()); return; }
+      broadcast(); g.round++; later(4000, ask);
+    }
+    setTimeout(ask, 0);
+    return {
+      strip(s) { if (s.phase === "ask" && s.cur) { s.cur.answered = Object.keys(s.cur.picks); delete s.cur.picks; } },
+      act(p, a) {
+        if (a.k === "answer" && g.phase === "ask" && g.alive[p] && g.cur.picks[p] == null && typeof a.i === "number") {
+          g.cur.picks[p] = a.i;
+          if (aliveList().every((q) => g.cur.picks[q] != null)) resolve(); else broadcast();
+        }
+      }
+    };
+  };
+
+  MAKERS.pyramid = function () {
+    const teams = [...Array(R.teamCount).keys()], hq = {};
+    const g = { id: "pyramid", lv: teams.map(() => 0), qs: {}, last: {}, phase: "climb", endsAt: Date.now() + 240000, duel: null, msg: null, turnTeam: null };
+    R.game = g;
+    let duelAns = null;
+    function newQ(t) { if (g.lv[t] >= 7) { delete g.qs[t]; hq[t] = null; return; } const q = J.pyQ(R.cats, g.lv[t]); hq[t] = q; g.qs[t] = { q: q.q, opts: q.opts, n: (g.qs[t] ? g.qs[t].n : 0) + 1 }; }
+    teams.forEach(newQ);
+    const done = (msg) => { clearTimers(); g.phase = "done"; g.endsAt = null; g.msg = msg; broadcast(); later(5000, () => finish()); };
+    function endClimb() {
+      if (g.phase !== "climb") return;
+      clearTimers(); g.endsAt = null;
+      const tops = teams.filter((t) => g.lv[t] >= 7);
+      if (!tops.length) return done({ t: "محد وصل القمة. ولا فريق ياخذ نقاط", c: "var(--coral)" });
+      if (tops.length === 1) { addScore(tops[0], 1000); return done({ t: `${R.teams[tops[0]].name} وصلوا القمة لحالهم! +1000`, c: tops[0] }); }
+      const e = J.equationQ(); duelAns = e.a;
+      g.phase = "duel"; g.duel = { eq: e.eq, teams: tops, endsAt: Date.now() + 15000, wrong: {} };
+      later(15000, () => { if (g.phase === "duel") { g.duel.ans = duelAns; g.duel.endsAt = null; done({ t: "محد حل المعادلة. ولا فريق ياخذ نقاط", c: "var(--coral)" }); } });
+      broadcast();
+    }
+    later(240000, endClimb);
+    return {
+      act(p, a) {
+        const t = teamOf(p);
+        if (a.k === "answer" && g.phase === "climb" && inGame(t) && hq[t] && g.qs[t] && a.n === g.qs[t].n) {
+          const ok = a.i === hq[t].ci, before = g.lv[t];
+          g.lv[t] = ok ? Math.min(7, g.lv[t] + 1) : Math.max(0, g.lv[t] - 1);
+          g.last[t] = { ok, by: pname(p), a: hq[t].a, top: g.lv[t] >= 7, down: before > 0 };
+          newQ(t);
+          if (teams.every((x) => g.lv[x] >= 7)) return endClimb();
+          broadcast();
+        } else if (a.k === "duel" && g.phase === "duel" && g.duel.teams.includes(t)) {
+          const v = parseInt(J.latin(a.text), 10);
+          if (v === duelAns) { addScore(t, 1000); g.duel.ans = duelAns; g.duel.endsAt = null; done({ t: `${R.teams[t].name} حلوا المعادلة أول (${pname(p)})! +1000`, c: t }); }
+          else { g.duel.wrong[t] = (g.duel.wrong[t] || 0) + 1; g.duel.lastWrong = { team: t, v: String(a.text).slice(0, 8) }; broadcast(); }
+        }
+      }
+    };
+  };
+
   /* ---------- views (everyone) ---------- */
   const me = () => (V && V.players[pid]) || { team: -1, name: myName };
   const myTeam = () => me().team;
   const isOwner = () => V && V.owner === pid;
   const tName = (i) => (V.teams[i] ? V.teams[i].name : "");
   const pill = (i, label) => h("span", { class: "turn-pill", style: `--c:${tc(i)}` }, h("i", { "aria-hidden": "true" }), (label || "") + tName(i));
-  const leftEl = (ms) => h("b", { class: "num", "data-left": ms, "data-at": recvAt }, Math.max(0, Math.ceil(ms / 1000)));
+  const fmtS = (s, mm) => (mm ? Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0") : String(s));
+  const leftEl = (ms, mm) => h("b", { class: "num", "data-left": ms, "data-at": recvAt, "data-mm": mm ? "1" : null }, fmtS(Math.max(0, Math.ceil(ms / 1000)), mm));
+  let svPick = { key: "", i: null };
   let prevKey = "";
 
   function render() {
@@ -430,8 +511,8 @@
   }
   setInterval(() => {
     document.querySelectorAll("#onlineBody [data-left]").forEach((el) => {
-      const s = Math.max(0, Math.ceil((+el.dataset.left - (Date.now() - +el.dataset.at)) / 1000));
-      if (el.textContent !== String(s)) el.textContent = s;
+      const s = fmtS(Math.max(0, Math.ceil((+el.dataset.left - (Date.now() - +el.dataset.at)) / 1000)), el.dataset.mm);
+      if (el.textContent !== s) el.textContent = s;
     });
   }, 250);
 
@@ -668,6 +749,84 @@
         h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "next" }) }, "الدور التالي")));
       b.append(h("div", { class: "ladder-layout" }, ladder, panel), ownerBar());
     }
+  };
+
+  VIEWS.survive = function (b, g) {
+    const amIn = g.alive[pid] !== undefined, alive = !!g.alive[pid];
+    const side = h("div", { class: "panel" }, h("h3", { style: "font-size:1.4rem" }, "الباقين"));
+    for (let i = 0; i < V.teamCount; i++) {
+      const ps = Object.keys(g.team).filter((p) => g.team[p] === i);
+      if (!ps.length) continue;
+      side.append(h("div", { class: "lteam", style: `--c:${tc(i)};min-height:0` }, h("h4", {}, tName(i) + " · " + ps.filter((p) => g.alive[p]).length),
+        h("ul", {}, ps.map((p) => h("li", { class: g.alive[p] ? "" : "off" }, g.alive[p] ? g.names[p] + (p === pid ? " (أنت)" : "") : h("s", {}, g.names[p]))))));
+    }
+    const main = h("div", { class: "panel" });
+    const c = g.cur;
+    if (!c) main.append(h("p", { class: "big-msg" }, "استعدوا..."));
+    else {
+      const key = g.round + "|" + c.q;
+      if (svPick.key !== key) svPick = { key, i: null };
+      const answered = c.answered ? c.answered.includes(pid) : c.picks && c.picks[pid] != null;
+      const myI = svPick.i != null ? svPick.i : c.picks ? c.picks[pid] : null;
+      const can = g.phase === "ask" && alive && !answered;
+      const opts = h("div", { class: "opts" });
+      c.opts.forEach((o, i) => {
+        let cls = "opt";
+        if (g.phase !== "ask" && i === c.ci) cls += " correct";
+        else if (g.phase !== "ask" && myI === i) cls += " wrong";
+        if (myI === i) cls += " mine";
+        opts.append(h("button", { class: cls, type: "button", disabled: !can || null, onclick: () => { svPick.i = i; send({ k: "answer", i }); render(); } }, o));
+      });
+      main.append(
+        h("div", { class: "q-head" }, h("span", {}, `السؤال ${g.round + 1} · ${J.SV_STAGES[g.stage]}`), g.phase === "ask" ? h("span", { class: "pts" }, leftEl(c.left)) : null),
+        h("p", { class: "q-text", style: "margin:6px 0" }, c.q), opts);
+      let status = "";
+      if (!amIn) status = "تتفرج على هذي اللعبة";
+      else if (!alive && g.phase === "ask") status = "طلعت، تتفرج على الباقين";
+      else if (g.phase === "ask") status = answered ? "جاوبت. استنى الباقين (" + (c.answered ? c.answered.length : 0) + " جاوبوا)" : "جاوب قبل ما يخلص الوقت. الغلط يطلّعك.";
+      main.append(h("p", { class: "feed" }, status));
+      if (g.phase !== "ask") {
+        if (g.msg) main.append(h("div", { class: "notice" }, g.msg));
+        else if (g.outNow.length) main.append(h("div", { class: "notice", style: "--c:var(--coral)" }, "طلع: " + g.outNow.join("، ")));
+        else main.append(h("div", { class: "notice", style: "--c:var(--good)" }, "كلكم صح! السؤال الجاي أصعب."));
+        if (g.phase === "done") main.append(h("div", { class: "notice", style: `--c:${g.winner != null ? tc(g.winner) : "var(--muted)"}` }, g.winner != null ? tName(g.winner) + " آخر فريق باقي. فازوا بـ1000!" : "انتهت اللعبة"));
+      }
+    }
+    b.append(h("div", { class: "bomb-layout" }, main, side), ownerBar());
+  };
+
+  VIEWS.pyramid = function (b, g) {
+    const mt = myTeam(), names = V.teams.slice(0, V.teamCount).map((t) => t.name);
+    const top = h("div", { class: "turn-bar" });
+    if (g.phase === "climb") top.append(h("span", { class: "big-msg" }, leftEl(g.left, true)), h("span", { class: "muted", style: "font-weight:600" }, "الوقت الباقي للعبة كلها"));
+    else top.append(h("span", { class: "big-msg" }, g.phase === "duel" ? "مواجهة المعادلة" : "انتهى الوقت"));
+    const right = h("div", { style: "display:grid;gap:16px" });
+    if (g.phase === "climb") {
+      if (!(mt >= 0 && mt < V.teamCount)) right.append(h("div", { class: "panel" }, h("p", { class: "muted" }, "تتفرج على السباق.")));
+      else if (g.lv[mt] >= 7) right.append(h("div", { class: "panel" }, h("div", { class: "notice", style: `--c:${tc(mt)}` }, "وصلتوا القمة! استنوا لين يخلص الوقت. إذا وصل فريق ثاني بتتواجهون على معادلة.")));
+      else {
+        const q = g.qs[mt], opts = h("div", { class: "opts" });
+        q.opts.forEach((o, i) => opts.append(h("button", { class: "opt", type: "button", onclick: (e) => { opts.querySelectorAll("button").forEach((x) => (x.disabled = true)); e.currentTarget.classList.add("mine"); send({ k: "answer", i, n: q.n }); } }, o)));
+        const last = g.last[mt];
+        right.append(h("div", { class: "panel" },
+          h("div", { class: "turn-bar", style: "margin:0" }, pill(mt, ""), h("span", { class: "muted", style: "font-weight:600" }, "المرحلة " + (g.lv[mt] + 1) + " من 7")),
+          h("p", { class: "q-text", style: "margin:6px 0" }, q.q), opts,
+          last ? h("p", { class: "feed " + (last.ok ? "ok" : "bad") }, last.by + (last.ok ? " جاوب صح، طلعتوا مرحلة" : (last.down ? " غلط، نزلتوا مرحلة" : " غلط") + ". الإجابة كانت: " + last.a)) : null,
+          h("p", { class: "muted", style: "font-size:.85rem" }, "أي واحد من فريقك يقدر يجاوب. الصح يطلّعكم، والغلط ينزّلكم.")));
+      }
+    } else if (g.phase === "duel") {
+      const d = g.duel, inDuel = d.teams.includes(mt);
+      const inp = h("input", { class: "input", id: "o-duel", inputmode: "numeric", autocomplete: "off", placeholder: "قيمة س", style: "direction:ltr;text-align:center;font-size:1.4rem;font-weight:700" });
+      right.append(h("div", { class: "panel", style: "text-align:center;align-items:center" },
+        h("p", { class: "muted", style: "font-weight:600" }, d.teams.map(tName).join(" ضد ") + " · أول فريق يحل ياخذ 1000"),
+        h("span", { class: "eq" }, d.eq), h("span", { class: "big-num num", style: "font-size:3rem" }, leftEl(d.left)),
+        inDuel ? h("form", { class: "q-row", style: "flex-wrap:nowrap;width:100%", onsubmit: (e) => { e.preventDefault(); if (inp.value.trim()) { send({ k: "duel", text: inp.value.trim() }); inp.value = ""; } } }, inp, h("button", { class: "btn btn-gold", type: "submit" }, "أرسل")) : h("p", { class: "muted" }, "تتفرج على المواجهة"),
+        d.lastWrong ? h("p", { class: "feed bad" }, tName(d.lastWrong.team) + " كتبوا " + d.lastWrong.v + " ✕") : null));
+    } else {
+      right.append(h("div", { class: "panel" }, h("div", { class: "notice", style: `--c:${typeof g.msg.c === "number" ? tc(g.msg.c) : g.msg.c}` }, g.msg.t),
+        g.duel && g.duel.ans != null ? h("p", { class: "muted" }, "حل المعادلة: س = " + g.duel.ans) : null));
+    }
+    b.append(top, h("div", { class: "ladder-layout", style: "grid-template-columns:1fr 1fr" }, J.pyramidEl(g.lv, names), right), ownerBar());
   };
 
   /* open straight into a room from a shared link: #room-ABCD */

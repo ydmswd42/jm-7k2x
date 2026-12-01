@@ -173,7 +173,7 @@ button.chip-score:hover { transform: translateY(-2px); }
 .cat-chip.add:hover { color: var(--gold); border-color: var(--gold); }
 
 /* game cards */
-.games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.games { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
 .game-card { position: relative; display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); overflow: hidden; text-align: start; padding: 0; transition: transform .2s var(--ease), border-color .2s, box-shadow .2s; }
 .game-card:hover { transform: translateY(-2px); border-color: var(--c); box-shadow: 0 14px 40px #0006; }
 .game-card .art { height: 150px; display: grid; place-items: center; background: color-mix(in srgb, var(--c) 14%, var(--bg-2)); overflow: hidden; }
@@ -383,7 +383,16 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
 .big-msg { font-family: var(--display); font-size: clamp(1.8rem, 6vw, 3rem); line-height: 1.25; }
 .feed { font-weight: 600; min-height: 1.6em; }
 .feed.ok { color: var(--good); } .feed.bad { color: var(--coral); }
-@media (max-width: 860px) { .online-grid { grid-template-columns: 1fr; } }
+/* الهرم */
+.pyr { display: grid; gap: 6px; justify-items: center; width: 100%; }
+.pyr-row { position: relative; width: var(--w); min-height: 48px; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; border-radius: 8px; background: var(--raised); border: 1.5px solid var(--line); }
+.pyr-row.top { background: color-mix(in srgb, var(--gold) 28%, var(--raised)); border-color: var(--gold); }
+.pyr-row.base { background: transparent; border-style: dashed; }
+.pyr-n { position: absolute; inset-inline-start: 8px; top: 50%; transform: translateY(-50%); color: var(--muted); font-family: var(--display); font-size: .95rem; padding-top: 3px; }
+.pyr-row.top .pyr-n { position: static; transform: none; color: var(--gold); }
+.pyr-team { width: 32px; height: 32px; border-radius: 50%; background: var(--c); display: grid; place-items: center; color: #10131f; font-style: normal; font-weight: 700; font-size: .85rem; box-shadow: 0 0 0 3px var(--bg); animation: pop .35s var(--ease) both; }
+.eq { direction: ltr; unicode-bidi: isolate; display: inline-block; font-family: var(--display); font-size: clamp(2rem, 7vw, 3.4rem); color: var(--gold); letter-spacing: .03em; }
+@media (max-width: 860px) { .online-grid { grid-template-columns: 1fr; } .ladder-layout[style] { grid-template-columns: 1fr !important; } .ladder-layout > .pyr { order: 2; } .pyr-row { min-height: 36px; padding: 3px 8px; } .pyr-team { width: 28px; height: 28px; } }
 @media (max-width: 420px) { .opts { grid-template-columns: 1fr; } }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -440,7 +449,7 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
               <a class="btn btn-ghost" href="#teams">العب على شاشة وحدة</a>
             </div>
             <div class="hero-facts">
-              <div><b class="num">6</b><span>ألعاب جاهزة</span></div>
+              <div><b class="num">8</b><span>ألعاب جاهزة</span></div>
               <div><b class="num">32</b><span>قسم</span></div>
               <div><b class="num">+300</b><span>سؤال وموضوع</span></div>
             </div>
