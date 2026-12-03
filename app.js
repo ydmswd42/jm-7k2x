@@ -228,7 +228,7 @@
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const cv = $("#confetti"), c = cv.getContext("2d");
     cv.hidden = false; cv.width = innerWidth; cv.height = innerHeight;
-    const cols = ["#f5b53f", "#2cc9b5", "#ff6b5a", "#5ba8ff", "#eef1fb"];
+    const cols = ["#e8b65f", "#f3e2b8", "#b9773f", "#fff6e0", "#8f8470"];
     const ps = Array.from({ length: 160 }, () => ({ x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * 0.5, vx: (Math.random() - 0.5) * 3, vy: 2 + Math.random() * 4, r: Math.random() * 6, s: 6 + Math.random() * 6, c: pick(cols), w: Math.random() * 0.2 }));
     const t0 = performance.now();
     (function f(t) {
@@ -251,7 +251,6 @@
     ten: () => { let s = ""; for (let i = 0; i < 10; i++) { const col = i < 5 ? 0 : 1, row = i % 5, x = col ? 30 : 170, y = 14 + row * 25; const on = [0, 1, 3, 5, 6].includes(i); s += `<rect x="${x}" y="${y}" width="120" height="20" rx="5" class="${on ? "f-teal" : "f-raised"}"/><text x="${x + 110}" y="${y + 15}" text-anchor="end" class="${on ? "f-bg" : "f-muted"} svg-t" font-size="13">${i + 1}</text>`; if (on) s += `<rect x="${x + 12}" y="${y + 8}" width="${50 + (i * 13) % 40}" height="5" rx="2" class="f-bg"/>`; } return `<svg viewBox="0 0 320 150" aria-hidden="true">${s}</svg>`; },
     hex: () => { const L = ["ج", "م", "ع", "ة", "ر", "س", "ق", "ل", "ب", "ن", "ف", "ك"]; let s = "", k = 0; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { const cx = 92 + c * 44 + (r % 2 ? 22 : 0), cy = 36 + r * 38; const cls = [1, 5, 6, 7].includes(k) ? "f-sky" : [8, 2].includes(k) ? "f-gold" : "f-raised"; s += `<polygon points="${hexPts(cx, cy, 24)}" class="${cls}"/><text x="${cx}" y="${cy + 7}" text-anchor="middle" class="${cls === "f-raised" ? "f-text" : "f-bg"} svg-t" font-size="18">${L[k++]}</text>`; } return `<svg viewBox="0 0 320 150" aria-hidden="true"><rect x="68" y="6" width="5" height="138" rx="2" class="f-sky"/><rect x="268" y="6" width="5" height="138" rx="2" class="f-sky"/>${s}</svg>`; },
     bomb: () => `<svg viewBox="0 0 320 150" aria-hidden="true"><circle cx="160" cy="86" r="46" class="f-raised"/><circle cx="144" cy="70" r="10" class="f-line"/><rect x="148" y="30" width="24" height="16" rx="3" class="f-line"/><path d="M160 30 C 165 14, 190 10, 200 22" fill="none" stroke-width="4" class="s-muted" stroke-linecap="round"/><circle cx="202" cy="22" r="9" class="f-coral"/><circle cx="202" cy="22" r="4" class="f-gold"/><text x="160" y="98" text-anchor="middle" class="f-coral svg-t" font-size="30">؟</text></svg>`,
-    auction: () => `<svg viewBox="0 0 320 150" aria-hidden="true"><g transform="rotate(-28 140 70)"><rect x="96" y="48" width="78" height="34" rx="8" class="f-gold"/><rect x="128" y="80" width="14" height="66" rx="5" class="f-line"/></g><rect x="70" y="124" width="110" height="12" rx="4" class="f-raised"/><text x="238" y="98" text-anchor="middle" class="f-gold svg-t" font-size="72">8</text><text x="238" y="128" text-anchor="middle" class="f-muted" font-size="13">إجابات</text></svg>`,
     ladder: () => { let s = `<rect x="118" y="10" width="8" height="132" rx="3" class="f-line"/><rect x="194" y="10" width="8" height="132" rx="3" class="f-line"/>`; const v = [100, 200, 400, 800, 1600]; v.forEach((n, i) => { const y = 128 - i * 27; const on = i < 3; s += `<rect x="126" y="${y}" width="68" height="9" rx="3" class="${on ? "f-teal" : "f-raised"}"/><text x="214" y="${y + 9}" class="${on ? "f-teal" : "f-muted"} svg-t" font-size="13">${n}</text>`; }); s += `<polygon points="160,24 172,40 148,40" class="f-gold"/>`; return `<svg viewBox="0 0 320 150" aria-hidden="true">${s}</svg>`; }
   };
 
@@ -302,13 +301,13 @@
   /* Shared category picker (single screen + phones lobby).
      o: { sel:Set, cats:[{id,name,g}], readonly, custom, onChange(Set), onEdit(id|null), count(id) } */
   const GROUP_LOOK = {
-    sport: ["#2cc9b5", '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5l4 2.9-1.5 4.7h-5L8 10.4z"/>'],
-    fun: ["#ff6b5a", '<rect x="3.5" y="6" width="17" height="13" rx="2.5"/><path d="M10 9.8v5.4l4.6-2.7z"/><path d="M8 3.5l2.5 2.5M16 3.5L13.5 6"/>'],
-    culture: ["#f5b53f", '<path d="M4 5.5c3-1.4 5.6-1.2 8 .6 2.4-1.8 5-2 8-.6v13c-3-1.4-5.6-1.2-8 .6-2.4-1.8-5-2-8-.6z"/><path d="M12 6.1v13"/>'],
-    sci: ["#5ba8ff", '<circle cx="12" cy="12" r="1.8"/><ellipse cx="12" cy="12" rx="9" ry="3.6"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(120 12 12)"/>'],
-    life: ["#3ddc84", '<path d="M4 11l8-6.5 8 6.5"/><path d="M6 9.5V19h12V9.5"/><path d="M10 19v-5h4v5"/>'],
-    majlis: ["#ff9f43", '<path d="M6 9h10v5a5 5 0 01-10 0z"/><path d="M16 10.5h1.5a2 2 0 010 4H16"/><path d="M9 3.5c0 1.2 1 1.2 1 2.5M12.5 3.5c0 1.2 1 1.2 1 2.5"/>'],
-    custom: ["#9ba7cc", '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>']
+    sport: ["#e8b65f", '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5l4 2.9-1.5 4.7h-5L8 10.4z"/>'],
+    fun: ["#e8b65f", '<rect x="3.5" y="6" width="17" height="13" rx="2.5"/><path d="M10 9.8v5.4l4.6-2.7z"/><path d="M8 3.5l2.5 2.5M16 3.5L13.5 6"/>'],
+    culture: ["#e8b65f", '<path d="M4 5.5c3-1.4 5.6-1.2 8 .6 2.4-1.8 5-2 8-.6v13c-3-1.4-5.6-1.2-8 .6-2.4-1.8-5-2-8-.6z"/><path d="M12 6.1v13"/>'],
+    sci: ["#e8b65f", '<circle cx="12" cy="12" r="1.8"/><ellipse cx="12" cy="12" rx="9" ry="3.6"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="3.6" transform="rotate(120 12 12)"/>'],
+    life: ["#e8b65f", '<path d="M4 11l8-6.5 8 6.5"/><path d="M6 9.5V19h12V9.5"/><path d="M10 19v-5h4v5"/>'],
+    majlis: ["#e8b65f", '<path d="M6 9h10v5a5 5 0 01-10 0z"/><path d="M16 10.5h1.5a2 2 0 010 4H16"/><path d="M9 3.5c0 1.2 1 1.2 1 2.5M12.5 3.5c0 1.2 1 1.2 1 2.5"/>'],
+    custom: ["#e8b65f", '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>']
   };
   const DICE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor"/></svg>';
   const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
@@ -434,7 +433,6 @@
     { id: "ten", name: "تحدي 10", c: "var(--teal)", desc: "موضوع له 10 إجابات. كل غلطة ✕، وبعد 3 أغلاط يجي دور السرقة.", tags: ["2-4 فرق", "قوائم"], start: startTen },
     { id: "hex", name: "خلية الحروف", c: "var(--sky)", desc: "شبكة حروف سداسية. جاوب على الحرف وخذ خليته، وأول فريق يوصّل طرف بطرف يفوز.", tags: ["فريقين", "حروف"], start: startHex },
     { id: "bomb", name: "القنبلة", c: "var(--coral)", desc: "قل إجابة من الموضوع ومرّر الجوال. وقت القنبلة مخفي، واللي تنفجر عنده يخسر.", tags: ["لاعبين أفراد"], fresh: true, start: startBomb },
-    { id: "auction", name: "المزاد", c: "var(--gold)", desc: "الفرق تزايد على كم إجابة تقدر تذكر. اللي يرسى عليه المزاد لازم يثبتها خلال دقيقة.", tags: ["2-4 فرق"], fresh: true, start: startAuction },
     { id: "ladder", name: "السلّم", c: "var(--teal)", desc: "كل جواب صح يطلعك درجة ويضاعف نقاطك. تكمل ولا تحفظ؟ الغلط يطيّحك.", tags: ["2-4 فرق"], fresh: true, start: startLadder },
     { id: "survive", name: "البقاء", c: "var(--coral)", desc: "الأسئلة تصعب والوقت يقل. اللي يغلط يطلع، وآخر فريق يظل فيه لاعب يفوز.", tags: ["2-4 فرق", "إقصاء"], fresh: true, start: startSurvive },
     { id: "pyramid", name: "الهرم", c: "var(--sky)", desc: "7 مراحل ووقت واحد للكل. اللي يوصل القمة لحاله يفوز، وإذا وصل أكثر من فريق: مواجهة معادلة.", tags: ["2-4 فرق", "سباق"], fresh: true, start: startPyramid },
@@ -453,7 +451,7 @@
   }
   function renderGames() {
     const box = $("#gamesList"); box.innerHTML = "";
-    const SUITS = [["♠", "#16241d"], ["♥", "#b8322a"], ["♦", "#b8322a"], ["♣", "#16241d"]];
+    const SUITS = [["♠", "#2a2016"], ["♥", "#8a6a35"], ["♦", "#8a6a35"], ["♣", "#2a2016"]];
     GAMES.forEach((g, i) => box.append(h("button", { class: "game-card", type: "button", "data-s": SUITS[i % 4][0], style: `--c:${g.c};--suit:${SUITS[i % 4][1]}`, onclick: () => openGame(g) },
       h("div", { class: "art", html: ART[g.id]() }),
       h("div", { class: "body" }, h("h3", {}, g.name), h("p", {}, g.desc),
@@ -898,70 +896,6 @@
     render();
   }
 
-  /* ---------- 5. المزاد ---------- */
-  function startAuction() {
-    G.noTeams = false;
-    const prompts = promptPool();
-    let pi = 0;
-    const st = {};
-    let timer = null;
-    function newRound() { Object.assign(st, { t: prompts[pi++ % prompts.length].t, bid: 2, leader: null, phase: "bid", count: 0, msg: null }); render(); }
-    function render() {
-      if (timer && st.phase !== "go") { timer.stop(); timer = null; }
-      setTurn(st.leader);
-      const b = body(); b.innerHTML = "";
-      b.append(h("p", { class: "muted", style: "font-weight:600" }, "الموضوع"), h("h2", { class: "ten-topic" }, st.t));
-      if (st.phase === "bid") {
-        const left = h("div", { class: "panel", style: "align-items:center;text-align:center" },
-          h("span", { class: "muted", style: "font-weight:600" }, "أعلى مزايدة"),
-          h("span", { class: "big-num num" }, st.leader == null ? "—" : st.bid),
-          h("span", { style: "font-weight:700;font-size:1.2rem" }, st.leader == null ? "محد زايد للحين" : S.teams[st.leader].name + " يقولون يقدرون يذكرون " + st.bid),
-          h("div", { class: "q-row", style: "justify-content:center" },
-            h("button", { class: "btn btn-gold", type: "button", disabled: st.leader == null || null, onclick: () => { st.phase = "go"; sfx.good(); render(); } }, "رسى المزاد"),
-            h("button", { class: "btn btn-ghost", type: "button", onclick: () => { st.t = prompts[pi++ % prompts.length].t; st.bid = 2; st.leader = null; render(); } }, "موضوع ثاني")));
-        const bidders = h("div", { class: "bidders" });
-        S.teams.forEach((t, i) => bidders.append(h("div", { class: "bidder" + (st.leader === i ? " lead" : ""), style: `--c:${tc(i)}` },
-          h("span", { class: "name" }, h("i"), t.name),
-          h("span", { class: "q-row" },
-            h("button", { class: "btn btn-soft btn-sm", type: "button", disabled: st.leader === i || null, onclick: () => { st.bid += 1; st.leader = i; sfx.click(); render(); } }, "زايد " + (st.bid + 1)),
-            h("button", { class: "btn btn-soft btn-sm", type: "button", disabled: st.leader === i || null, onclick: () => { st.bid += 2; st.leader = i; sfx.click(); render(); } }, "+2")))));
-        b.append(h("div", { class: "auction-layout" }, left, h("div", { class: "panel" }, h("h3", { style: "font-size:1.4rem" }, "المزايدة"), bidders,
-          h("p", { class: "muted", style: "font-size:.88rem" }, "اللي يرسى عليه المزاد عنده دقيقة يذكر العدد اللي قاله. ينجح: ياخذ العدد × 100. يفشل: كل فريق ثاني ياخذ العدد × 50."))));
-      } else if (st.phase === "go") {
-        timer = makeTimer(60, { big: true, onEnd: fail });
-        const counter = h("div", { class: "counter", "aria-live": "polite" }, h("b", { class: "num" }, st.count), h("span", { class: "num" }, "/ " + st.bid));
-        b.append(h("div", { class: "auction-layout" },
-          h("div", { class: "panel", style: "align-items:center;text-align:center" }, turnPill(st.leader, "يذكرون الحين: "), timer.el, counter),
-          h("div", { class: "panel" },
-            h("button", { class: "btn btn-good", type: "button", style: "min-height:72px;font-size:1.3rem", "data-ok": true, onclick: () => { st.count++; sfx.good(); counter.querySelector("b").textContent = st.count; if (st.count >= st.bid) success(); } }, "إجابة صح ✓"),
-            h("div", { class: "q-row" },
-              h("button", { class: "btn btn-soft", type: "button", onclick: () => { st.count = Math.max(0, st.count - 1); counter.querySelector("b").textContent = st.count; } }, "تراجع"),
-              h("button", { class: "btn btn-ghost", type: "button", onclick: fail }, "استسلموا")))));
-        timer.start();
-        const ok = b.querySelector("[data-ok]"); if (ok) ok.focus({ preventScroll: true });
-      } else {
-        b.append(h("div", { class: "panel", style: "max-width:640px" }, h("div", { class: "notice", style: `--c:${st.msg.c}` }, st.msg.t),
-          h("div", { class: "q-row" }, h("button", { class: "btn btn-gold", type: "button", onclick: newRound }, "الموضوع التالي"))));
-      }
-    }
-    function success() {
-      if (st.phase !== "go") return;
-      timer && timer.stop();
-      addScore(st.leader, st.bid * 100); sfx.win(); confetti();
-      st.msg = { t: `${S.teams[st.leader].name} ثبتوا ${st.bid}! +${st.bid * 100}`, c: tc(st.leader) };
-      st.phase = "done"; render();
-    }
-    function fail() {
-      if (st.phase !== "go") return;
-      timer && timer.stop();
-      S.teams.forEach((_, i) => { if (i !== st.leader) addScore(i, st.bid * 50); });
-      sfx.bad();
-      st.msg = { t: `${S.teams[st.leader].name} ما ثبتوا. كل فريق ثاني ياخذ ${st.bid * 50}`, c: "var(--coral)" };
-      st.phase = "done"; render();
-    }
-    G.cleanup = () => { if (timer) timer.stop(); };
-    newRound();
-  }
 
   /* ---------- 6. السلّم ---------- */
   function startLadder() {

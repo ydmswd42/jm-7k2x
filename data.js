@@ -52,6 +52,7 @@ window.CATS = [
   { id: "health", name: "صحة", g: "life" },
   { id: "economy", name: "اقتصاد وأعمال", g: "life" },
   { id: "professions", name: "مهن ووظائف", g: "life" },
+  { id: "desert", name: "البر والصحراء", g: "life" },
   { id: "general", name: "معلومات عامة", g: "majlis" },
   { id: "riddles", name: "ألغاز ذكاء", g: "majlis" },
   { id: "didyouknow", name: "تعرف ولا ما تعرف؟", g: "majlis" },
