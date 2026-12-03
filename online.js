@@ -742,13 +742,9 @@
   }, 250);
 
   let tilesShown = "";
-  const chal = { m: 2, q: 3, nine: null, pick: [] };
-  // التحدي: 9 أقسام عشوائية يختار منها صاحب الغرفة
-  function rollNine() {
-    const valid = CATS.filter((c) => (QB[c.id] || []).length);
-    chal.nine = shuffle(valid).slice(0, 9).map((c) => c.id);
-    chal.pick = chal.nine.slice(0, 3);
-  }
+  const chal = { m: 2, q: 3 };
+  // رسمة الكثبان نفس الواجهة الأولى، تنحط تحت لوحة التحدي
+  const DUNES = '<svg viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path d="M0 150 Q 220 70 450 130 T 900 100 T 1200 120 V300 H0Z" fill="#241a2c"/><path d="M0 205 Q 270 120 540 195 T 1020 165 T 1200 185 V300 H0Z" fill="#4e3226"/><path d="M0 250 Q 320 185 660 245 T 1200 230 V300 H0Z" fill="#a8683a"/></svg>';
   function viewLobby(b) {
     const link = location.origin + location.pathname + "#room-" + V.code;
     const copyBtn = h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => {
@@ -791,27 +787,21 @@
     const chalSeg = (label, key, max) => h("div", { class: "field" }, h("label", {}, label), h("div", { class: "chips" },
       Array.from({ length: max + 1 }, (_, n) => h("button", { class: "cat-chip", type: "button", "aria-pressed": chal[key] === n ? "true" : "false", style: "min-width:44px;justify-content:center", onclick: () => { chal[key] = n; render(); } }, String(n)))));
     const total = chal.m + chal.q;
-    // 9 أقسام للتحدي: اضغط على القسم عشان تختاره، أو غيّر التسعة كلها
-    const chalCats = () => {
-      if (!chal.nine) rollNine();
-      const tog = (id) => { const i = chal.pick.indexOf(id); i >= 0 ? chal.pick.splice(i, 1) : chal.pick.push(id); render(); };
-      return h("div", { class: "field chal-cats" + (chal.q ? "" : " off") },
-        h("div", { class: "chal-cats-head" },
-          h("label", {}, "أقسام التحدي ", h("span", { class: "muted" }, "(" + chal.pick.length + " من 9)")),
-          h("div", { class: "q-row" },
-            h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => { chal.pick = chal.pick.length === 9 ? [] : chal.nine.slice(); render(); } }, chal.pick.length === 9 ? "مسح" : "الكل"),
-            h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => { rollNine(); render(); } }, "🎲 غيّر الأقسام"))),
-        h("div", { class: "nine" }, chal.nine.map((id) => h("button", { class: "nine-card", type: "button", "aria-pressed": chal.pick.includes(id) ? "true" : "false", onclick: () => tog(id) },
-          h("b", {}, J.catName(id)), h("span", { class: "muted num" }, (QB[id] || []).length + " سؤال")))),
-        h("p", { class: "muted", style: "margin:0;font-size:.85rem" }, chal.q ? "أسئلة ألعاب الأقسام في التحدي بتنسحب من الأقسام اللي تختارها هنا." : "الأقسام تشتغل لما تختار لعبة أقسام وحدة على الأقل."));
-    };
-    b.append(h("div", { class: "panel chal", style: "margin-bottom:24px" },
-      h("h3", { style: "font-size:1.6rem;font-family:var(--ruqaa);color:var(--gold)" }, "التحدي"),
-      h("p", { class: "muted", style: "margin:0" }, "اختار كم تحدي سريع وكم لعبة أقسام، والموقع يخلطهم في جولات ورا بعض. كل لعبة تنلعب كاملة، والفايز فيها ياخذ نقطة، واللي يفوز بأكثر جولات ياخذ التحدي."),
-      chalSeg("تحديات سريعة", "m", 7),
-      chalSeg("ألعاب الأقسام", "q", 7),
-      chalCats(),
-      h("button", { class: "btn btn-gold", type: "button", style: "justify-self:start", disabled: (!total || (chal.q && !chal.pick.length)) || null, onclick: () => send({ k: "series", m: chal.m, q: chal.q, cats: chal.pick }) }, !total ? "اختار جولة وحدة على الأقل" : chal.q && !chal.pick.length ? "اختار قسم واحد على الأقل" : "ابدأ التحدي (" + total + " جولات)")));
+    // التحدي بتصميم ليل الصحراء: نجوم فوق، الأقسام كلها في الوسط، والكثبان تحت
+    const noCats = chal.q && !(V.cats || []).length;
+    b.append(h("div", { class: "chal-desert" },
+      h("div", { class: "cd-sadu", "aria-hidden": "true" }),
+      h("div", { class: "cd-body" },
+        h("span", { class: "cd-eyebrow" }, "✦ جولات ورا بعض"),
+        h("h3", { class: "cd-title" }, "التحدي"),
+        h("p", { class: "cd-lead" }, "اختار كم تحدي سريع وكم لعبة أقسام، والموقع يخلطهم في جولات ورا بعض. الفايز في كل لعبة ياخذ نقطة، واللي يفوز بأكثر جولات ياخذ التحدي."),
+        h("div", { class: "cd-counts" }, chalSeg("تحديات سريعة", "m", 7), chalSeg("ألعاب الأقسام", "q", 7)),
+        h("div", { class: "cd-cats" + (chal.q ? "" : " off") },
+          h("h4", { class: "cd-sub" }, "أقسام التحدي"),
+          h("p", { class: "cd-hint" }, chal.q ? "اختار الأقسام اللي تنسحب منها أسئلة التحدي. نفس الأقسام تنستخدم لو لعبتوا لعبة لحالها تحت." : "الأقسام تشتغل لما تختار لعبة أقسام وحدة على الأقل."),
+          picker()),
+        h("button", { class: "btn btn-gold cd-go", type: "button", disabled: (!total || noCats) || null, onclick: () => send({ k: "series", m: chal.m, q: chal.q }) }, !total ? "اختار جولة وحدة على الأقل" : noCats ? "اختار قسم واحد على الأقل" : "ابدأ التحدي (" + total + " جولات)")),
+      h("div", { class: "cd-dunes", html: DUNES })));
     b.append(h("div", { class: "online-grid", style: "margin-bottom:24px" },
       h("div", { class: "panel" }, h("h3", { style: "font-size:1.4rem" }, "إعدادات الغرفة"),
         seg("عدد الفرق", V.groups, [[1, "1"], [2, "2"], [3, "3"], [4, "4"]], (n) => send({ k: "teams", n })),
@@ -820,7 +810,6 @@
         seg("المدة", V.bomb.dur, [["short", "قصيرة"], ["mid", "متوسطة"], ["long", "طويلة"]], (v) => send({ k: "bombcfg", v: { dur: v } })),
         seg("الجولات", V.bomb.rounds, [[3, "3"], [5, "5"], [10, "10"]], (v) => send({ k: "bombcfg", v: { rounds: v } })),
         seg("اللي تنفجر عنده", V.bomb.elim, [[false, "يكمل"], [true, "يطلع"]], (v) => send({ k: "bombcfg", v: { elim: v } })))));
-    b.append(catHead, h("div", { style: "margin-bottom:28px" }, picker()));
     const games = h("div", { class: "games" });
     const SUITS = [["♠", "#2a2016"], ["♥", "#8a6a35"], ["♦", "#8a6a35"], ["♣", "#2a2016"]];
     J.GAMES.forEach((g, i) => games.append(h("button", { class: "game-card", type: "button", "data-s": SUITS[i % 4][0], style: `--c:${g.c};--suit:${SUITS[i % 4][1]}`, onclick: () => send({ k: "start", id: g.id }) },

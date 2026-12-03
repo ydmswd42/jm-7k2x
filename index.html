@@ -724,18 +724,40 @@ body { background: linear-gradient(#070b1d, #070b1d) 0 0/100% var(--hh, 860px) n
 .chips.tiles .cat-chip.add { min-height: 92px; border-radius: 14px; border: 1px dashed var(--line); display: grid; place-items: center; font-size: .88rem; }
 .picker.ro .cat-tile:not([aria-pressed="true"]) { opacity: .45; }
 
-/* التحدي: اختيار الأقسام من 9 */
-.chal-cats { display: grid; gap: 10px; }
-.chal-cats.off { opacity: .5; }
-.chal-cats-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
-.nine { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
-.nine-card { display: grid; gap: 2px; text-align: start; padding: 12px 14px; min-height: 64px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--bg-2); transition: transform .15s var(--ease), border-color .15s, background-color .15s; }
-.nine-card b { font-family: var(--display); font-weight: 600; font-size: 1.02rem; line-height: 1.3; }
-.nine-card span { font-size: .8rem; }
-.nine-card:hover { transform: translateY(-2px); border-color: var(--muted); }
-.nine-card[aria-pressed="true"] { background: color-mix(in srgb, var(--gold) 16%, var(--bg-2)); border-color: var(--gold); box-shadow: 0 6px 18px -10px var(--gold); }
-.nine-card[aria-pressed="true"] b { color: var(--gold); }
-@media (max-width: 560px) { .nine { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* التحدي: بتصميم ليل الصحراء مثل الواجهة الأولى */
+.chal-desert { --bg: #070b1d; --bg-2: #0d1330; --surface: #10173a; --raised: #1b2450; --line: #2c3460; --text: #f6ead2; --muted: #b9b09b; --gold: #f5c66b;
+  position: relative; overflow: hidden; margin-bottom: 28px; border-radius: 28px; border: 1px solid #2c3460; color: var(--text);
+  background:
+    radial-gradient(1.2px 1.2px at 12% 14%, #fff9 50%, transparent 51%), radial-gradient(1px 1px at 30% 6%, #fff7 50%, transparent 51%),
+    radial-gradient(1.4px 1.4px at 55% 11%, #fffa 50%, transparent 51%), radial-gradient(1px 1px at 76% 8%, #fff6 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 90% 18%, #fff8 50%, transparent 51%), radial-gradient(1px 1px at 20% 26%, #fff5 50%, transparent 51%),
+    radial-gradient(1px 1px at 66% 22%, #fff5 50%, transparent 51%), radial-gradient(1.1px 1.1px at 42% 30%, #fff6 50%, transparent 51%),
+    radial-gradient(1px 1px at 84% 34%, #fff5 50%, transparent 51%), radial-gradient(1px 1px at 6% 40%, #fff4 50%, transparent 51%),
+    radial-gradient(46px 46px at 14% 9%, #ffd98a40, transparent 70%),
+    #070b1d; }
+.cd-sadu { height: 16px; border-bottom: 3px solid #1c1410; background:
+  linear-gradient(135deg, #b8322a 25%, transparent 25%) 0 0/16px 16px, linear-gradient(225deg, #b8322a 25%, transparent 25%) 0 0/16px 16px,
+  linear-gradient(315deg, #f6ead2 25%, transparent 25%) 8px 8px/16px 16px, linear-gradient(45deg, #f6ead2 25%, transparent 25%) 8px 8px/16px 16px, #1c1410; }
+.cd-body { position: relative; z-index: 2; display: grid; gap: 18px; padding: clamp(20px, 4vw, 36px) clamp(16px, 4vw, 36px) 8px; }
+.cd-eyebrow { color: var(--gold); font-weight: 600; font-size: .92rem; }
+.cd-title { font-family: var(--ruqaa); color: var(--gold); font-size: clamp(2.6rem, 8vw, 4rem); line-height: 1; margin-top: -6px; }
+.cd-lead { color: var(--muted); max-width: 40em; }
+.cd-counts { display: grid; gap: 14px; }
+.cd-counts .cat-chip { background: #0d1330; border-color: #2c3460; color: var(--text); }
+.cd-counts .cat-chip[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #2a1a00; }
+.cd-cats { display: grid; gap: 10px; padding-top: 6px; border-top: 1px solid #2c346099; }
+.cd-cats.off { opacity: .5; }
+.cd-sub { font-family: var(--display); font-weight: 600; font-size: 1.25rem; color: var(--text); margin: 10px 0 0; }
+.cd-hint { color: var(--muted); font-size: .9rem; }
+.chal-desert .pk-bar, .chal-desert .group { background: #0b1230; border-color: #2c3460; }
+.chal-desert .cat-tile { background: #0d1330; border-color: #2c3460; }
+.chal-desert .cat-tile:hover:not(:disabled) { border-color: #6b74a8; }
+.chal-desert .g-bar, .chal-desert .g-n, .chal-desert .pk-ring .trk { background: #070b1d; stroke: #070b1d; }
+.chal-desert .btn-soft { background: #1b2450; }
+.cd-go { justify-self: start; position: relative; z-index: 2; margin: 6px 0 4px; }
+.cd-dunes { position: relative; z-index: 1; height: 150px; margin-top: -40px; pointer-events: none; }
+.cd-dunes svg { display: block; width: 100%; height: 100%; }
+@media (max-width: 560px) { .cd-dunes { height: 100px; margin-top: -24px; } .cd-go { justify-self: stretch; } }
 </style>
 </head>
 <body>
@@ -890,7 +912,7 @@ window.addEventListener("error", function (e) {
 <script src="icons.js?v=1"></script>
 <script src="app.js?v=11"></script>
 <script src="minigames.js?v=6"></script>
-<script src="online.js?v=9"></script>
+<script src="online.js?v=10"></script>
 <!-- motion layer: loads last so the games work even if these CDNs are slow -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
