@@ -358,11 +358,12 @@
       if (!cats.length && g.id !== "custom") return;
       const on = pickedIn(cats).length, allOn = cats.length && on === cats.length;
       const [col, path] = GROUP_LOOK[g.id] || GROUP_LOOK.custom;
-      const chips = h("div", { class: "chips" });
+      const chips = h("div", { class: "chips tiles" });
+      const icon = (id) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(window.CAT_ICON || {})[id] || (window.CAT_ICON || {})._custom || ""}</svg>`;
       cats.forEach((c) => {
-        const el = h("button", { class: "cat-chip", type: "button", "aria-pressed": sel.has(c.id) ? "true" : "false", disabled: o.readonly || !count(c.id),
+        const el = h("button", { class: "cat-chip cat-tile", type: "button", "aria-pressed": sel.has(c.id) ? "true" : "false", disabled: o.readonly || !count(c.id),
           onclick: () => { sel.has(c.id) ? sel.delete(c.id) : sel.add(c.id); sfx.click(); commit(sel); } },
-          h("span", { class: "ck", html: CHECK }), c.name);
+          h("span", { class: "ti-ic", html: icon(c.id) }), h("span", { class: "ti-nm" }, c.name), h("span", { class: "ck", html: CHECK }));
         chipEls.set(c.id, el); chips.append(el);
         if (g.id === "custom" && o.onEdit && !o.readonly) chips.append(h("button", { class: "cat-chip add", type: "button", "aria-label": "عدّل قسم " + c.name, onclick: () => o.onEdit(c.id) }, "تعديل"));
       });
@@ -371,7 +372,7 @@
         h("div", { class: "g-head" },
           h("span", { class: "g-ic", html: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${path}</svg>` }),
           h("h3", {}, g.name),
-          h("span", { class: "g-n num" }, on + "/" + cats.length),
+          h("span", { class: "g-n num" }, on + " من " + cats.length),
           cats.length && !o.readonly ? h("button", { class: "g-all", type: "button", onclick: () => { cats.forEach((c) => allOn ? sel.delete(c.id) : count(c.id) && sel.add(c.id)); commit(sel); } }, allOn ? "إلغاء" : "الكل") : null),
         h("div", { class: "g-bar" }, h("i", { style: `width:${cats.length ? (on / cats.length) * 100 : 0}%` })),
         chips));

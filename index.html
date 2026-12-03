@@ -672,7 +672,7 @@ h1, h2, h3 { font-weight: 700; }
 body { background: radial-gradient(1200px 600px at 85% -10%, #2a2016 0%, transparent 60%), radial-gradient(900px 500px at -10% 30%, #1d1711 0%, transparent 60%), var(--bg); background-attachment: fixed; }
 .btn-soft:hover, .icon-btn:hover, .tile:hover { background: #352d24; }
 .cell-btn:hover > span { background: #3d3429; } .cell-btn:focus-visible > span { background: #4a3f31; }
-.group, .group.has { --c: var(--gold) !important; }
+.group, .group.has { --c: #d9d2c5 !important; }
 .group .cat-chip[aria-pressed="true"] { color: var(--gold-ink); }
 .mini-card, .mg-stage, .mg-wrap { --mc: var(--gold) !important; }
 .game-card { --c: var(--gold) !important; --suit: #8a6a35 !important; }
@@ -700,6 +700,29 @@ body { background: linear-gradient(#070b1d, #070b1d) 0 0/100% var(--hh, 860px) n
 .hero .btn-ghost { box-shadow: inset 0 0 0 1.5px #f5c66b66; color: #f5c66b; background: #f5c66b0a; }
 .hero .btn-gold { background: #f5c66b; }
 .sadu-classic { --sadu: #b8322a; }
+
+
+/* الأقسام: مربعات بأيقونات */
+.chips.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+.cat-tile { position: relative; display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 92px; padding: 12px 8px 10px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); text-align: center; font-size: .88rem; line-height: 1.35; }
+.cat-tile .ti-ic { width: 26px; height: 26px; display: grid; place-items: center; }
+.cat-tile .ti-ic svg { width: 26px; height: 26px; }
+.cat-tile .ti-nm { font-weight: 600; text-wrap: balance; }
+.cat-tile .ck { position: absolute; top: 7px; inset-inline-start: 8px; width: 16px !important; height: 16px; opacity: 0; transform: scale(.6); transition: opacity .15s, transform .15s; color: #1d1914; }
+.cat-tile:hover:not(:disabled) { border-color: var(--muted); color: var(--text); transform: translateY(-2px); }
+.group .cat-tile[aria-pressed="true"], .cat-tile[aria-pressed="true"] { background: #f3eee5; border: 1.5px solid #f3eee5; color: #1d1914; box-shadow: none; }
+.cat-tile[aria-pressed="true"] .ti-ic { color: #1d1914; }
+.cat-tile[aria-pressed="true"] .ck { opacity: 1; transform: none; }
+.cat-tile.rolling { border-color: #d9d2c5; background: #3a352e; }
+.group.has { box-shadow: none; }
+.group.has::before { opacity: 0; }
+.picker .pk-ring .val { stroke: #d9d2c5; }
+.picker .pk-ring b { color: var(--text); }
+.picker .pk-roll { background: #f3eee5; color: #1d1914; box-shadow: 0 6px 0 #8f877a; }
+.picker .pk-n button[aria-pressed="true"] { background: #3a352e; color: var(--text); }
+.picker .btn-ghost { box-shadow: inset 0 0 0 1.5px #d9d2c566; color: #e9e2d4; background: transparent; }
+.chips.tiles .cat-chip.add { min-height: 92px; border-radius: 14px; border: 1px dashed var(--line); display: grid; place-items: center; font-size: .88rem; }
+.picker.ro .cat-tile:not([aria-pressed="true"]) { opacity: .45; }
 
 /* التحدي: اختيار الأقسام من 9 */
 .chal-cats { display: grid; gap: 10px; }
@@ -864,7 +887,8 @@ window.addEventListener("error", function (e) {
 <script src="q9.js?v=6"></script>
 <script src="q10.js?v=6"></script>
 <script src="q11.js?v=1"></script>
-<script src="app.js?v=10"></script>
+<script src="icons.js?v=1"></script>
+<script src="app.js?v=11"></script>
 <script src="minigames.js?v=6"></script>
 <script src="online.js?v=9"></script>
 <!-- motion layer: loads last so the games work even if these CDNs are slow -->
