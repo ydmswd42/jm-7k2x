@@ -37,14 +37,26 @@
   /* ---------- smooth scroll ---------- */
   // Only on a mouse/trackpad: phones already scroll smoothly, and Lenis would swallow
   // touch scrolling inside the game windows. Those windows scroll on their own, so Lenis ignores them.
+  // Lenis is fully destroyed while any game window is open (not just paused): a paused Lenis
+  // still swallows the wheel and touch, which left only the scrollbar working inside games.
   let lenis = null;
   ["stage", "online", "modal"].forEach((id) => { const el = document.getElementById(id); if (el) el.setAttribute("data-lenis-prevent", ""); });
-  if (!RM && G && typeof window.Lenis !== "undefined" && matchMedia("(pointer: fine)").matches) {
+  const canSmooth = !RM && G && typeof window.Lenis !== "undefined" && matchMedia("(pointer: fine)").matches && !navigator.maxTouchPoints;
+  const makeLenis = () => {
+    if (lenis || !canSmooth || overlayOpen()) return;
     try {
       lenis = new Lenis({ duration: 1.1, smoothWheel: true, prevent: (node) => !!(node.closest && node.closest("#stage, #online, #modal")) });
       if (ST) lenis.on("scroll", ScrollTrigger.update);
-      gsap.ticker.add((t) => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0);
+    } catch (e) { lenis = null; }
+  };
+  const killLenis = () => { if (!lenis) return; try { lenis.destroy(); } catch (e) { /* */ } lenis = null; document.documentElement.classList.remove("lenis", "lenis-smooth", "lenis-stopped", "lenis-scrolling"); };
+  if (canSmooth) {
+    try {
+      makeLenis();
+      gsap.ticker.add((t) => { if (lenis) lenis.raf(t * 1000); }); gsap.ticker.lagSmoothing(0);
+      new MutationObserver(() => (overlayOpen() ? killLenis() : makeLenis())).observe(document.body, { attributes: true, attributeFilter: ["style"] });
       document.addEventListener("click", (e) => {
+        if (!lenis) return;
         const a = e.target.closest && e.target.closest('a[href^="#"]');
         if (!a || a.getAttribute("href").length < 2 || overlayOpen()) return;
         const t = document.querySelector(a.getAttribute("href")); if (!t) return;
