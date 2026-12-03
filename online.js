@@ -284,19 +284,37 @@
   }
 
   /* ---------- host state ---------- */
+  /* Sides: R.teams holds every competing side in one list, group teams first, then solo players.
+     Games only see side indexes (0..teamCount-1), so a solo player is simply a one-person team.
+     teams[i].score = wins (one per game won). Points inside a game live in R.gp and reset each game. */
   function newRoom(code) {
-    return { code, owner: pid, phase: "lobby", players: {}, order: [], teamCount: 2, teams: TEAM_NAMES.map((n) => ({ name: n, score: 0 })), cats: J.selectedIds(), bomb: Object.assign({ dur: "mid", rounds: 5, elim: false }, store.get("bombcfg", {})), game: null, res: null };
+    return { code, owner: pid, phase: "lobby", players: {}, order: [], groups: 2, gw: [0, 0, 0, 0], soloWins: {}, teamCount: 2, teams: [], gp: [], winners: [], series: null,
+      cats: J.selectedIds(), bomb: Object.assign({ dur: "mid", rounds: 5, elim: false }, store.get("bombcfg", {})), game: null, res: null };
+  }
+  function syncSides(compact) {
+    const active = (i) => R.order.some((p) => R.players[p].on && !R.players[p].solo && R.players[p].g === i);
+    const sides = [];
+    for (let i = 0; i < R.groups; i++) if (!compact || active(i)) sides.push({ name: TEAM_NAMES[i], solo: false, key: i, score: R.gw[i] });
+    R.order.filter((p) => R.players[p].solo && (!compact || R.players[p].on)).forEach((p) => sides.push({ name: R.players[p].name, solo: true, key: p, score: R.soloWins[p] || 0 }));
+    R.teams = sides; R.teamCount = sides.length;
+    Object.keys(R.players).forEach((p) => { const pl = R.players[p]; pl.team = sides.findIndex((s) => (pl.solo ? s.solo && s.key === p : !s.solo && s.key === pl.g)); });
   }
   function addPlayer(p, name) {
-    if (R.players[p]) { R.players[p].name = name; R.players[p].on = true; return; }
-    const counts = Array.from({ length: R.teamCount }, (_, i) => Object.values(R.players).filter((x) => x.team === i).length);
-    R.players[p] = { name, team: counts.indexOf(Math.min(...counts)), on: true };
+    if (R.players[p]) { R.players[p].name = name; R.players[p].on = true; if (R.phase === "lobby") syncSides(false); return; }
+    const counts = Array.from({ length: R.groups }, (_, i) => Object.values(R.players).filter((x) => !x.solo && x.g === i).length);
+    R.players[p] = { name, g: counts.indexOf(Math.min(...counts)), solo: false, team: -1, on: true };
     R.order.push(p);
+    if (R.phase === "lobby") syncSides(false);
   }
   const teamOf = (p) => (R.players[p] ? R.players[p].team : -1);
   const inGame = (t) => t >= 0 && t < R.teamCount;
   const pname = (p) => (R.players[p] ? R.players[p].name : "");
-  const addScore = (t, n) => { if (R.teams[t]) R.teams[t].score += n; };
+  const addScore = (t, n) => { if (R.teams[t]) R.gp[t] = (R.gp[t] || 0) + n; };
+  function addWin(t) {
+    const s = R.teams[t]; if (!s) return;
+    s.score++;
+    if (s.solo) R.soloWins[s.key] = (R.soloWins[s.key] || 0) + 1; else R.gw[s.key]++;
+  }
   function publicState() {
     const s = JSON.parse(JSON.stringify(R));
     const now = Date.now();
@@ -319,36 +337,82 @@
     if (relayed) pubAll("down", { t: "state", s });
     V = s; recvAt = Date.now(); render();
   }
-  function finish(rows) {
+  /* A game ends: its winners (highest game points, or the game's own ranking rows, or named
+     outright) each take one win. In a challenge the win also counts toward the challenge. */
+  function finish(rows, winners) {
     clearTimers();
+    const gp = R.gp || [];
+    if (!winners) {
+      if (rows && rows.length && rows[0].t != null) { const top = rows[0].s; winners = [...new Set(rows.filter((r) => r.s === top).map((r) => r.t))]; }
+      else { const max = Math.max(0, ...gp); winners = max > 0 ? gp.map((v, i) => (v === max ? i : -1)).filter((i) => i >= 0) : []; }
+    }
+    winners = winners.filter((t) => t >= 0 && R.teams[t]);
+    winners.forEach(addWin);
+    if (R.series) winners.forEach((t) => (R.series.wins[t] = (R.series.wins[t] || 0) + 1));
+    R.winners = winners;
     R.phase = "results";
-    R.res = rows || R.teams.slice(0, R.teamCount).map((t, i) => ({ name: t.name, s: t.score, label: t.score + " نقطة", c: tc(i) })).sort((a, b) => b.s - a.s);
+    R.res = rows || R.teams.map((t, i) => ({ name: t.name, s: gp[i] || 0, label: (gp[i] || 0) + " نقطة", c: tc(i), t: i })).sort((a, b) => b.s - a.s);
     broadcast();
+  }
+
+  /* التحدي: the owner picks how many quick challenges and how many category games;
+     they are shuffled into one run, each game played in full, and every game's winner takes a point. */
+  const SERIES_GAMES = ["board", "ten", "hex", "bomb", "auction", "ladder", "survive", "pyramid"];
+  function startSeries(m, q) {
+    syncSides(true);
+    const players = R.order.filter((p) => R.players[p].on && inGame(R.players[p].team));
+    if (R.teamCount < 2) { syncSides(false); return toast("التحدي يحتاج طرفين على الأقل: فريقين أو فريق وفرد"); }
+    const pool = SERIES_GAMES.filter((id) => (id !== "hex" || R.teamCount === 2) && (id !== "bomb" || players.length >= 2));
+    const minis = shuffle(window.MINI.LIST.map((x) => x.id)).slice(0, Math.max(0, Math.min(7, m | 0))).map((id) => ({ type: "mini", id }));
+    const games = shuffle(pool).slice(0, Math.max(0, Math.min(pool.length, q | 0))).map((id) => ({ type: "game", id }));
+    const items = shuffle([...minis, ...games]);
+    if (!items.length) { syncSides(false); return toast("اختار جولة وحدة على الأقل"); }
+    R.series = { items, i: 0, wins: {} };
+    startItem();
+  }
+  function startItem() {
+    const it = R.series.items[R.series.i];
+    if (it.type === "mini") startGame("mini", { ch: it.id, single: true }); else startGame(it.id);
   }
   function act(p, a) {
     const pl = R.players[p]; if (!pl) return;
     const owner = p === R.owner;
     switch (a.k) {
-      case "team": if (R.phase === "lobby" && (a.team === -1 || (a.team >= 0 && a.team < R.teamCount))) { pl.team = a.team; broadcast(); } return;
-      case "teams": if (owner && R.phase === "lobby") { R.teamCount = Math.max(2, Math.min(4, a.n | 0)); Object.values(R.players).forEach((x, i) => { if (x.team >= R.teamCount) x.team = i % R.teamCount; }); broadcast(); } return;
+      case "team": if (R.phase === "lobby") {
+        if (a.team === "solo") pl.solo = true;
+        else if (typeof a.team === "number" && a.team >= 0 && a.team < R.groups) { pl.solo = false; pl.g = a.team; }
+        else return;
+        syncSides(false); broadcast();
+      } return;
+      case "teams": if (owner && R.phase === "lobby") { R.groups = Math.max(1, Math.min(4, a.n | 0)); Object.values(R.players).forEach((x, i) => { if (x.g >= R.groups) x.g = i % R.groups; }); syncSides(false); broadcast(); } return;
+      case "series": if (owner && R.phase === "lobby") startSeries(a.m, a.q); return;
+      case "snext": if (owner && R.series && R.phase === "results") {
+        R.series.i++;
+        if (R.series.i >= R.series.items.length) { clearTimers(); R.phase = "final"; R.game = null; GI = null; broadcast(); } else startItem();
+      } return;
       case "cat": if (owner && R.phase === "lobby") { const i = R.cats.indexOf(a.id); i >= 0 ? R.cats.splice(i, 1) : R.cats.push(a.id); broadcast(); } return;
       case "cats": if (owner && R.phase === "lobby" && Array.isArray(a.ids)) { R.cats = CATS.filter((c) => a.ids.includes(c.id)).map((c) => c.id); broadcast(); } return;
       case "bombcfg": if (owner) { Object.assign(R.bomb, a.v); store.set("bombcfg", R.bomb); broadcast(); } return;
-      case "reset": if (owner) { R.teams.forEach((t) => (t.score = 0)); broadcast(); } return;
-      case "lobby": if (owner) { clearTimers(); R.phase = "lobby"; R.game = null; GI = null; broadcast(); } return;
+      case "reset": if (owner && R.phase === "lobby") { R.gw = [0, 0, 0, 0]; R.soloWins = {}; syncSides(false); broadcast(); } return;
+      case "lobby": if (owner) { clearTimers(); R.phase = "lobby"; R.game = null; GI = null; R.series = null; R.gp = []; syncSides(false); broadcast(); } return;
       case "end": if (owner && R.phase === "play") { if (GI && GI.results) GI.results(); else finish(); } return;
-      case "start": if (owner) startGame(a.id); return;
+      case "start": if (owner && (R.phase === "lobby" || (R.phase === "results" && !R.series))) startGame(a.id); return;
       default: if (R.phase === "play" && GI) GI.act(p, a);
     }
   }
-  function startGame(id) {
+  function startGame(id, opts) {
     if (!R.cats.length) R.cats = J.selectedIds();
+    if (!R.series) syncSides(true);            // empty teams sit out; sides stay fixed during a challenge
     const players = R.order.filter((p) => R.players[p].on && inGame(R.players[p].team));
-    if (id === "bomb" && players.length < 2) return toast("القنبلة تحتاج لاعبين اثنين على الأقل");
-    if (id === "survive" && new Set(players.map((p) => R.players[p].team)).size < 2) return toast("البقاء يحتاج لاعبين من فريقين على الأقل");
+    const back = (msg) => { if (!R.series) syncSides(false); toast(msg); };
+    if (R.teamCount < 1 || !players.length) return back("ما فيه لاعبين في الغرفة");
+    if (id === "bomb" && players.length < 2) return back("القنبلة تحتاج لاعبين اثنين على الأقل");
+    if (id === "survive" && new Set(players.map((p) => R.players[p].team)).size < 2) return back("البقاء يحتاج لاعبين من طرفين على الأقل");
     clearTimers();
-    R.phase = "play"; R.res = null;
-    GI = MAKERS[id]();
+    R.phase = "play"; R.res = null; R.winners = [];
+    R.gp = Array(R.teamCount).fill(0);
+    GI = null;
+    GI = MAKERS[id](opts || {});
     broadcast();
   }
 
@@ -454,7 +518,7 @@
         if (team != null) {
           g.owner[k] = team; addScore(team, 100);
           const path = findPath(g.owner, team, N, N);
-          if (path) { g.win = { team, path }; addScore(team, 500); broadcast(); later(3500, () => finish()); return; }
+          if (path) { g.win = { team, path }; addScore(team, 500); broadcast(); later(3500, () => finish(null, [team])); return; }
           g.picker = team;
         } else g.picker = 1 - g.picker;
         g.turnTeam = g.picker; broadcast();
@@ -487,7 +551,7 @@
         g.over = g.elim ? alive().length <= 1 : g.round >= g.rounds;
         broadcast();
       }
-      const rows = () => g.order.map((p) => ({ name: g.names[p], s: (g.out[p] ? -100 : 0) - (g.booms[p] || 0), label: g.out[p] ? "طلع · " + (g.booms[p] || 0) + " انفجار" : (g.booms[p] || 0) + " انفجار", c: g.booms[p] ? "var(--coral)" : "var(--teal)" })).sort((a, b) => b.s - a.s);
+      const rows = () => g.order.map((p) => ({ t: teamOf(p), name: g.names[p] + (R.teams[teamOf(p)] && !R.teams[teamOf(p)].solo ? " · " + R.teams[teamOf(p)].name : ""), s: (g.out[p] ? -100 : 0) - (g.booms[p] || 0), label: g.out[p] ? "طلع · " + (g.booms[p] || 0) + " انفجار" : (g.booms[p] || 0) + " انفجار", c: g.booms[p] ? "var(--coral)" : "var(--teal)" })).sort((a, b) => b.s - a.s);
       return {
         results: () => finish(rows()),
         act(p, a) {
@@ -655,12 +719,17 @@
     const ae = document.activeElement, keep = ae && ae.id && body().contains(ae) ? { id: ae.id, v: ae.value } : null;
     const b = body(); b.innerHTML = "";
     const game = V.game, def = game && J.GAMES.find((x) => x.id === game.id);
-    $("#onlineTitle").textContent = V.phase === "lobby" ? "الغرفة " + V.code : def ? def.name : "النتيجة";
+    $("#onlineTitle").textContent = V.phase === "lobby" ? "الغرفة " + V.code : V.phase === "final" ? "نتيجة التحدي" : def ? def.name : "النتيجة";
     $("#online").style.setProperty("--c", def ? def.c : "var(--gold)");
     const sc = $("#onlineScores"); sc.innerHTML = "";
-    if (!(game && game.id === "bomb" && V.phase === "play")) V.teams.slice(0, V.teamCount).forEach((t, i) => sc.append(h("span", { class: "chip-score" + (game && game.turnTeam === i && V.phase === "play" ? " is-turn" : ""), style: `--c:${tc(i)}` }, h("span", { class: "dot", "aria-hidden": "true" }, t.name.replace(/^ال/, "").charAt(0)), t.name, h("b", { class: "num" }, t.score))));
+    // during a game the chips show that game's points; otherwise the wins
+    const playing = V.phase === "play";
+    if (!(game && game.id === "bomb" && playing)) V.teams.slice(0, V.teamCount).forEach((t, i) => sc.append(h("span", { class: "chip-score" + (game && game.turnTeam === i && playing ? " is-turn" : ""), style: `--c:${tc(i)}`, title: playing ? "نقاط اللعبة" : "مرات الفوز" },
+      h("span", { class: "dot", "aria-hidden": "true" }, t.solo ? "ف" : t.name.replace(/^ال/, "").charAt(0)), t.name, h("b", { class: "num" }, playing ? ((V.gp || [])[i] || 0) : t.score + " فوز"))));
+    if (V.series && V.phase !== "lobby") sc.prepend(h("span", { class: "chip-score", style: "--c:var(--gold)" }, "الجولة ", h("b", { class: "num" }, Math.min(V.series.i + 1, V.series.items.length) + "/" + V.series.items.length)));
     if (V.phase === "lobby") viewLobby(b);
     else if (V.phase === "results") viewResults(b);
+    else if (V.phase === "final") viewFinal(b);
     else if (game) VIEWS[game.id](b, game);
     if (keep) { const el = document.getElementById(keep.id); if (el && !el.disabled) { el.value = keep.v; el.focus({ preventScroll: true }); } }
     sounds();
@@ -695,6 +764,7 @@
   }, 250);
 
   let tilesShown = "";
+  const chal = { m: 2, q: 3 };
   function viewLobby(b) {
     const link = location.origin + location.pathname + "#room-" + V.code;
     const copyBtn = h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => {
@@ -707,20 +777,24 @@
       h("p", { class: "muted", style: "font-size:.92rem" }, "الباقين يفتحون الموقع ويضغطون \"العب من الجوالات\" ويكتبون الرمز، أو يفتحون الرابط مباشرة."),
       copyBtn));
 
+    // teams and solo players side by side; everyone is in one or the other
+    const meP = V.players[pid] || {}, nameOf = (p) => V.players[p].name + (p === pid ? " (أنت)" : "") + (p === V.owner ? " ★" : "");
     const teams = h("div", { class: "lobby-teams" });
-    for (let i = 0; i < V.teamCount; i++) {
-      const members = V.order.filter((p) => V.players[p].team === i);
-      teams.append(h("div", { class: "lteam" + (myTeam() === i ? " mine" : ""), style: `--c:${tc(i)}` },
-        h("h4", {}, V.teams[i].name),
-        h("ul", {}, members.map((p) => h("li", { class: V.players[p].on ? "" : "off" }, V.players[p].name + (p === pid ? " (أنت)" : "") + (p === V.owner ? " ★" : "")))),
-        myTeam() !== i ? h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => send({ k: "team", team: i }) }, "انضم") : h("span", { class: "muted", style: "font-size:.85rem" }, "فريقك")));
+    for (let i = 0; i < (V.groups || 0); i++) {
+      const members = V.order.filter((p) => !V.players[p].solo && V.players[p].g === i);
+      const side = V.teams.findIndex((t) => !t.solo && t.key === i), mine = !meP.solo && meP.g === i;
+      teams.append(h("div", { class: "lteam" + (mine ? " mine" : ""), style: `--c:${tc(side < 0 ? i : side)}` },
+        h("h4", {}, TEAM_NAMES[i], h("small", { class: "muted", style: "font-family:var(--body);font-size:.8rem;margin-inline-start:6px" }, (V.gw[i] || 0) + " فوز")),
+        h("ul", {}, members.map((p) => h("li", { class: V.players[p].on ? "" : "off" }, nameOf(p)))),
+        !mine ? h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => send({ k: "team", team: i }) }, "انضم") : h("span", { class: "muted", style: "font-size:.85rem" }, "فريقك")));
     }
-    const spect = V.order.filter((p) => V.players[p].team === -1);
-    b.append(h("div", { class: "band-head", style: "margin-bottom:12px" }, h("div", {}, h("h2", { style: "font-size:1.8rem" }, "الفرق"), h("p", {}, "اختار فريقك. القنبلة تنلعب أفراد."))),
-      teams,
-      h("div", { class: "status-line", style: "margin:12px 0 28px" },
-        h("span", { class: "muted" }, spect.length ? "يتفرجون: " + spect.map((p) => V.players[p].name).join("، ") : ""),
-        myTeam() !== -1 ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => send({ k: "team", team: -1 }) }, "أبي أتفرج بس") : null));
+    const solos = V.order.filter((p) => V.players[p].solo);
+    teams.append(h("div", { class: "lteam solo" + (meP.solo ? " mine" : ""), style: "--c:var(--gold)" },
+      h("h4", {}, "أفراد"),
+      h("ul", {}, solos.length ? solos.map((p) => { const s = V.teams.findIndex((t) => t.solo && t.key === p); return h("li", { class: V.players[p].on ? "" : "off", style: `color:${tc(s)}` }, nameOf(p) + " · " + ((V.soloWins || {})[p] || 0) + " فوز"); }) : h("li", { class: "muted", style: "font-weight:500" }, "كل واحد هنا يلعب لحاله بنقاطه")),
+      !meP.solo ? h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => send({ k: "team", team: "solo" }) }, "العب فرد") : h("span", { class: "muted", style: "font-size:.85rem" }, "تلعب فرد")));
+    b.append(h("div", { class: "band-head", style: "margin-bottom:12px" }, h("div", {}, h("h2", { style: "font-size:1.8rem" }, "الفرق والأفراد"), h("p", {}, "انضم لفريق أو العب فرد. الكل يتنافس في نفس اللعبة، والفايز في كل لعبة ياخذ نقطة وحدة."))),
+      teams, h("div", { style: "height:28px" }));
 
     const picker = () => J.catPicker({ sel: V.cats, cats: CATS, readonly: !isOwner(), onChange: (s) => send({ k: "cats", ids: [...s] }) });
     const catHead = h("div", { class: "band-head", style: "margin-bottom:12px" }, h("div", {}, h("h2", { style: "font-size:1.8rem" }, "الأقسام"), h("p", {}, isOwner() ? "اختار بنفسك أو خلها على الحظ." : "هذي الأقسام اللي بتنسحب منها الأسئلة.")));
@@ -729,10 +803,20 @@
       return;
     }
     const seg = (label, val, opts, fn) => h("div", { class: "field" }, h("label", {}, label), h("div", { class: "chips" }, opts.map(([v, t]) => h("button", { class: "cat-chip", type: "button", "aria-pressed": v === val ? "true" : "false", onclick: () => fn(v) }, t))));
+    // التحدي: how many quick challenges and how many category games, shuffled into one run
+    const chalSeg = (label, key, max) => h("div", { class: "field" }, h("label", {}, label), h("div", { class: "chips" },
+      Array.from({ length: max + 1 }, (_, n) => h("button", { class: "cat-chip", type: "button", "aria-pressed": chal[key] === n ? "true" : "false", style: "min-width:44px;justify-content:center", onclick: () => { chal[key] = n; render(); } }, String(n)))));
+    const total = chal.m + chal.q;
+    b.append(h("div", { class: "panel chal", style: "margin-bottom:24px" },
+      h("h3", { style: "font-size:1.6rem;font-family:var(--ruqaa);color:var(--gold)" }, "التحدي"),
+      h("p", { class: "muted", style: "margin:0" }, "اختار كم تحدي سريع وكم لعبة أقسام، والموقع يخلطهم في جولات ورا بعض. كل لعبة تنلعب كاملة، والفايز فيها ياخذ نقطة، واللي يفوز بأكثر جولات ياخذ التحدي."),
+      chalSeg("تحديات سريعة", "m", 7),
+      chalSeg("ألعاب الأقسام", "q", 8),
+      h("button", { class: "btn btn-gold", type: "button", style: "justify-self:start", onclick: () => send({ k: "series", m: chal.m, q: chal.q }) }, total ? "ابدأ التحدي (" + total + " جولات)" : "اختار جولة وحدة على الأقل")));
     b.append(h("div", { class: "online-grid", style: "margin-bottom:24px" },
       h("div", { class: "panel" }, h("h3", { style: "font-size:1.4rem" }, "إعدادات الغرفة"),
-        seg("عدد الفرق", V.teamCount, [[2, "2"], [3, "3"], [4, "4"]], (n) => send({ k: "teams", n })),
-        h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => send({ k: "reset" }) }, "صفّر النقاط")),
+        seg("عدد الفرق", V.groups, [[1, "1"], [2, "2"], [3, "3"], [4, "4"]], (n) => send({ k: "teams", n })),
+        h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => send({ k: "reset" }) }, "صفّر الفوز")),
       h("div", { class: "panel" }, h("h3", { style: "font-size:1.4rem" }, "القنبلة"),
         seg("المدة", V.bomb.dur, [["short", "قصيرة"], ["mid", "متوسطة"], ["long", "طويلة"]], (v) => send({ k: "bombcfg", v: { dur: v } })),
         seg("الجولات", V.bomb.rounds, [[3, "3"], [5, "5"], [10, "10"]], (v) => send({ k: "bombcfg", v: { rounds: v } })),
@@ -745,16 +829,43 @@
     b.append(h("h2", { style: "font-size:1.8rem;margin-bottom:14px" }, "اختر اللعبة"), games);
   }
 
+  // the overall board: wins (or challenge wins) per side, most first
+  function winsBoard(useSeries) {
+    const list = V.teams.slice(0, V.teamCount).map((t, i) => ({ name: t.name, solo: t.solo, w: useSeries ? ((V.series.wins || {})[i] || 0) : t.score, c: tc(i) })).sort((a, b) => b.w - a.w);
+    return h("div", { class: "standings" }, list.map((r, i) => h("div", { class: "standing", style: `--c:${r.c}` }, h("span", { class: "rank num" }, i + 1), r.name + (r.solo ? " (فرد)" : ""), h("span", { class: "s" }, r.w + " فوز"))));
+  }
   function viewResults(b) {
-    const rows = V.res || [];
-    const tie = rows.length > 1 && rows[0].s === rows[1].s;
-    b.append(h("div", { class: "panel results", style: "max-width:640px;margin-inline:auto" },
-      h("h2", {}, tie ? "تعادل!" : "الفايز: " + (rows[0] ? rows[0].name : "")),
+    const rows = V.res || [], win = (V.winners || []).map((t) => tName(t)).filter(Boolean), S = V.series;
+    const head = !win.length ? "ما أحد فاز هالمرة" : win.length > 1 ? "تعادل! " + win.join(" و") : "الفايز: " + win[0];
+    const panel = h("div", { class: "panel results", style: "max-width:640px;margin-inline:auto" },
+      S ? h("p", { class: "muted", style: "margin:0;font-weight:700" }, "الجولة " + (S.i + 1) + " من " + S.items.length) : null,
+      h("h2", {}, head),
+      h("p", { class: "muted", style: "margin:0" }, win.length ? (win.length > 1 ? "كل فايز ياخذ نقطة وحدة." : "ياخذ نقطة وحدة.") : "ما انحسبت نقطة لأحد."),
       h("div", { class: "standings" }, rows.map((r, i) => h("div", { class: "standing", style: `--c:${r.c}` }, h("span", { class: "rank num" }, i + 1), r.name, h("span", { class: "s" }, r.label)))),
-      isOwner() ? h("div", { class: "q-row", style: "justify-content:center" },
+      h("h3", { style: "font-size:1.2rem;margin-top:8px" }, S ? "ترتيب التحدي" : "مرات الفوز"),
+      winsBoard(!!S));
+    if (isOwner()) {
+      if (S) {
+        const last = S.i + 1 >= S.items.length, nx = !last && S.items[S.i + 1];
+        const nxName = nx ? (nx.type === "mini" ? window.MINI.get(nx.id).name : (J.GAMES.find((x) => x.id === nx.id) || {}).name) : "";
+        panel.append(h("div", { class: "q-row", style: "justify-content:center" },
+          h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "snext" }) }, last ? "شوف الفايز بالتحدي" : "الجولة الجاية: " + nxName),
+          h("button", { class: "btn btn-ghost", type: "button", onclick: () => send({ k: "lobby" }) }, "أوقف التحدي")));
+      } else panel.append(h("div", { class: "q-row", style: "justify-content:center" },
         V.game ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "start", id: V.game.id }) }, "نفس اللعبة مرة ثانية") : null,
-        h("button", { class: "btn btn-ghost", type: "button", onclick: () => send({ k: "lobby" }) }, "رجوع للغرفة"))
-        : h("p", { class: "muted" }, "صاحب الغرفة يختار اللعبة الجاية.")));
+        h("button", { class: "btn btn-ghost", type: "button", onclick: () => send({ k: "lobby" }) }, "رجوع للغرفة")));
+    } else panel.append(h("p", { class: "muted" }, S ? "صاحب الغرفة يبدأ الجولة الجاية." : "صاحب الغرفة يختار اللعبة الجاية."));
+    b.append(panel);
+  }
+  function viewFinal(b) {
+    const S = V.series, wins = V.teams.slice(0, V.teamCount).map((t, i) => (S.wins || {})[i] || 0), top = Math.max(0, ...wins);
+    const champs = top > 0 ? V.teams.slice(0, V.teamCount).filter((_, i) => wins[i] === top).map((t) => t.name) : [];
+    b.append(h("div", { class: "panel results", style: "max-width:640px;margin-inline:auto" },
+      h("p", { class: "muted", style: "margin:0;font-weight:700" }, "خلص التحدي · " + S.items.length + " جولات"),
+      h("h2", {}, !champs.length ? "ما أحد فاز" : champs.length > 1 ? "تعادل بين " + champs.join(" و") : "بطل التحدي: " + champs[0]),
+      winsBoard(true),
+      isOwner() ? h("div", { class: "q-row", style: "justify-content:center" }, h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "lobby" }) }, "رجوع للغرفة"))
+        : h("p", { class: "muted" }, "صاحب الغرفة يرجعكم للغرفة.")));
   }
 
   const ownerBar = () => (isOwner() ? h("div", { class: "q-row", style: "margin-top:28px" },
@@ -1040,6 +1151,7 @@
       rows.forEach((r) => { r.win = r.s === top; if (r.win) addScore(r.t, 200); });
       g.rows = rows; g.stage = "round"; g.endsAt = null;
       broadcast();
+      if (g.single) later(4500, () => finish(null, rows.filter((r) => r.win).map((r) => r.t)));
     }
     function score(p, a) {
       if (g.stage === "play" && parts.includes(p) && !(p in g.scores) && typeof a.s === "number" && isFinite(a.s)) {
@@ -1050,10 +1162,11 @@
     return { begin, score };
   }
 
-  MAKERS.mini = function () {
-    const g = { id: "mini", stage: "pick", ch: null, seed: 0, round: 0, names: {}, team: {}, scores: {}, labels: {}, rows: null, endsAt: null, turnTeam: null };
+  MAKERS.mini = function (opts) {
+    const g = { id: "mini", stage: "pick", ch: null, seed: 0, round: 0, names: {}, team: {}, scores: {}, labels: {}, rows: null, endsAt: null, turnTeam: null, single: !!(opts && opts.single) };
     R.game = g;
     const m = miniEngine(g);
+    if (opts && opts.ch) m.begin(opts.ch);   // inside a challenge: one round of a set challenge
     return {
       act(p, a) {
         const owner = p === R.owner;
@@ -1170,6 +1283,7 @@
         h("p", { class: "muted" }, d.name + " · " + d.unit + " · الفايز ياخذ 200"),
         h("div", { class: "mini-rows" }, rows.map((r, k) => h("div", { class: "mini-row" + (r.win ? " win" : ""), style: `--c:${tc(r.t)}` },
           h("span", { class: "rk" }, r.win ? "👑" : k + 1), h("span", { class: "nm" }, tName(r.t), h("span", { class: "by" }, "أفضل نتيجة: " + r.by)), h("span", { class: "sc" }, r.label)))),
+        g.single ? h("p", { class: "muted" }, "النتيجة النهائية بعد ثواني...") :
         isOwner() && g.mix ? h("button", { class: "btn btn-gold", type: "button", style: "justify-self:start", onclick: () => send({ k: "mixgo" }) }, g.r + 1 >= J.MIX_PLAN.length ? "شوف النتيجة" : "الجولة الجاية") :
         isOwner() ? h("div", { class: "q-row" },
           h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "mback" }) }, "تحدي ثاني"),
