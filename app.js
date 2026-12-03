@@ -42,7 +42,7 @@
     sel: new Set(store.get("sel", ["ksa_football", "movies", "geography", "food", "riddles", "saudi", "animals", "oldies"])),
     custom: store.get("custom", []),
     sound: store.get("sound", true),
-    used: new Set(store.get("used", [])),
+    used: new Set(store.get("used2", [])),
     turn: null
   };
   const save = () => { store.set("teams", S.teams); store.set("sel", [...S.sel]); store.set("custom", S.custom); store.set("sound", S.sound); };
@@ -70,7 +70,7 @@
       (x) => x.level === level,
       () => true
     ];
-    for (const f of tries) { const c = p.filter(f); if (c.length) { const q = pick(c); S.used.add(q.id); store.set("used", [...S.used].slice(-2000)); return q; } }
+    for (const f of tries) { const c = p.filter(f); if (c.length) { const q = pick(c); S.used.add(q.id); store.set("used2", [...S.used].slice(-3000)); return q; } }
     return null;
   }
   /* سؤال بأربع خيارات */
@@ -258,6 +258,8 @@
   ART.survive = () => { let s = ""; const st = ["f-teal", "f-teal", "f-coral", "f-teal", "f-line", "f-teal", "f-coral", "f-teal"]; st.forEach((c, i) => { const x = 40 + i * 32; s += `<circle cx="${x + 10}" cy="58" r="11" class="${c}"/><rect x="${x}" y="72" width="20" height="34" rx="9" class="${c}"/>`; if (c !== "f-teal") s += `<path d="M${x + 2} 50 l16 16 M${x + 18} 50 l-16 16" class="s-text" stroke-width="3" stroke-linecap="round"/>`; }); return `<svg viewBox="0 0 320 150" aria-hidden="true">${s}<rect x="40" y="122" width="250" height="8" rx="4" class="f-raised"/><rect x="40" y="122" width="90" height="8" rx="4" class="f-coral"/></svg>`; };
   ART.pyramid = () => { let s = ""; for (let i = 0; i < 7; i++) { const w = 40 + i * 30, y = 12 + i * 18; s += `<rect x="${160 - w / 2}" y="${y}" width="${w}" height="14" rx="3" class="${i === 0 ? "f-gold" : i > 3 ? "f-raised" : "f-line"}"/>`; } s += `<circle cx="130" cy="73" r="7" class="f-sky"/><circle cx="185" cy="37" r="7" class="f-coral"/>`; return `<svg viewBox="0 0 320 150" aria-hidden="true">${s}</svg>`; };
 
+  ART.mini = () => `<svg viewBox="0 0 320 150" aria-hidden="true"><rect x="40" y="30" width="80" height="90" rx="14" class="f-raised"/><circle cx="80" cy="75" r="24" class="f-coral"/><circle cx="80" cy="75" r="10" class="f-gold"/><rect x="132" y="30" width="80" height="90" rx="14" class="f-raised"/><rect x="146" y="44" width="23" height="23" rx="5" class="f-teal"/><rect x="175" y="44" width="23" height="23" rx="5" class="f-sky"/><rect x="146" y="73" width="23" height="23" rx="5" class="f-gold"/><rect x="175" y="73" width="23" height="23" rx="5" class="f-coral"/><rect x="224" y="30" width="56" height="90" rx="14" class="f-raised"/><path d="M256 46l-14 22h11l-3 20 15-25h-11z" class="f-gold"/></svg>`;
+
   /* ---------- scores ---------- */
   function addScore(i, n) { if (!S.teams[i]) return; S.teams[i].score += n; save(); renderScores(); }
   function scoreChip(i, interactive) {
@@ -381,7 +383,7 @@
     box.append(catPicker({ sel: S.sel, cats: allCats(), custom: true, count: (id) => catQs(id).length,
       onChange: (s) => { S.sel = s; save(); renderCats(); }, onEdit: editCustom }));
   }
-  $("#resetScores").onclick = () => { S.teams.forEach((t) => (t.score = 0)); S.used.clear(); store.set("used", []); save(); renderScores(); toast("رجعت النقاط صفر"); };
+  $("#resetScores").onclick = () => { S.teams.forEach((t) => (t.score = 0)); S.used.clear(); store.set("used2", []); save(); renderScores(); toast("رجعت النقاط صفر"); };
 
   function editCustom(id) {
     const existing = S.custom.find((c) => c.id === id);
@@ -433,17 +435,30 @@
     { id: "auction", name: "المزاد", c: "var(--gold)", desc: "الفرق تزايد على كم إجابة تقدر تذكر. اللي يرسى عليه المزاد لازم يثبتها خلال دقيقة.", tags: ["2-4 فرق"], fresh: true, start: startAuction },
     { id: "ladder", name: "السلّم", c: "var(--teal)", desc: "كل جواب صح يطلعك درجة ويضاعف نقاطك. تكمل ولا تحفظ؟ الغلط يطيّحك.", tags: ["2-4 فرق"], fresh: true, start: startLadder },
     { id: "survive", name: "البقاء", c: "var(--coral)", desc: "الأسئلة تصعب والوقت يقل. اللي يغلط يطلع، وآخر فريق يظل فيه لاعب يفوز.", tags: ["2-4 فرق", "إقصاء"], fresh: true, start: startSurvive },
-    { id: "pyramid", name: "الهرم", c: "var(--sky)", desc: "7 مراحل ووقت واحد للكل. اللي يوصل القمة لحاله يفوز، وإذا وصل أكثر من فريق: مواجهة معادلة.", tags: ["2-4 فرق", "سباق"], fresh: true, start: startPyramid }
+    { id: "pyramid", name: "الهرم", c: "var(--sky)", desc: "7 مراحل ووقت واحد للكل. اللي يوصل القمة لحاله يفوز، وإذا وصل أكثر من فريق: مواجهة معادلة.", tags: ["2-4 فرق", "سباق"], fresh: true, start: startPyramid },
+    { id: "mini", name: "تحديات سريعة", c: "var(--teal)", desc: "7 ألعاب مهارة بدون أسئلة: ردة الفعل، الذاكرة، الضغط السريع وغيرها. أفضل فريق ياخذ الجولة.", tags: ["2-4 فرق", "مهارة"], fresh: true, start: () => startMini(null) }
   ];
+  function renderMinis() {
+    const box = $("#miniList"); if (!box || !window.MINI) return;
+    box.innerHTML = "";
+    const def = GAMES.find((g) => g.id === "mini");
+    MINI.LIST.forEach((m) => box.append(h("button", { class: "mini-card", type: "button", style: `--mc:${m.c}`, onclick: () => { openGame(Object.assign({}, def, { start: () => startMini(m.id) })); } },
+      h("span", { class: "mi", html: MINI.icon(m.id, 24) }), h("span", { class: "tag" }, m.unit), h("h3", {}, m.name), h("p", {}, m.rule))));
+    box.append(h("button", { class: "mini-card rand", type: "button", onclick: () => openGame(def) },
+      h("span", { class: "mi", html: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg>' }),
+      h("h3", {}, "جولة منوّعة"), h("p", {}, "اختاروا التحديات وحدة وحدة أو خلوها على الحظ.")));
+  }
   function renderGames() {
     const box = $("#gamesList"); box.innerHTML = "";
-    GAMES.forEach((g) => box.append(h("button", { class: "game-card", type: "button", style: `--c:${g.c}`, onclick: () => openGame(g) },
+    const SUITS = [["♠", "#16241d"], ["♥", "#b8322a"], ["♦", "#b8322a"], ["♣", "#16241d"]];
+    GAMES.forEach((g, i) => box.append(h("button", { class: "game-card", type: "button", "data-s": SUITS[i % 4][0], style: `--c:${g.c};--suit:${SUITS[i % 4][1]}`, onclick: () => openGame(g) },
       h("div", { class: "art", html: ART[g.id]() }),
       h("div", { class: "body" }, h("h3", {}, g.name), h("p", {}, g.desc),
         h("div", { class: "meta" }, g.fresh ? h("span", { class: "tag new" }, "لعبة جديدة") : null, ...g.tags.map((t) => h("span", { class: "tag" }, t)))))));
   }
   function heroHex() {
     const box = $("#heroHex"), rows = 4, cols = 5;
+    if (!box) return;
     const L = ["ج", "م", "ع", "ة", "س", "ر", "ق", "ل", "ب", "ن", "ف", "ك", "ه", "د", "ط", "ي", "ح", "ش", "ز", "و"];
     const A = { "1,0": 0, "1,1": 1, "1,2": 2, "2,2": 3, "2,3": 4, "1,4": 5 }, B = { "0,3": 0, "1,3": 1, "2,4": 2, "3,3": 3 };
     let k = 0;
@@ -998,6 +1013,68 @@
     render();
   }
 
+  /* ---------- تحديات سريعة (شاشة وحدة): كل فريق يلعب دوره على نفس الجهاز ---------- */
+  function startMini(preset) {
+    G.noTeams = false; setTurn(null);
+    const st = { phase: preset ? "turn" : "pick", ch: preset, i: 0, res: [], run: null, rows: null };
+    const def = () => MINI.get(st.ch);
+    const begin = (id) => { st.ch = id === "random" ? pick(MINI.LIST.filter((m) => m.id !== st.ch)).id : id; st.i = 0; st.res = []; st.rows = null; st.phase = "turn"; sfx.click(); render(); };
+    function finishRound() {
+      const rows = st.res.map((r, i) => ({ i, s: r.s, label: r.label })).sort((a, b) => MINI.cmp(st.ch, b.s, a.s));
+      const top = rows[0].s;
+      rows.forEach((r) => { r.win = r.s === top; if (r.win) addScore(r.i, 200); });
+      st.rows = rows; st.phase = "round"; sfx.win(); confetti(); render();
+    }
+    function pickGrid() {
+      const grid = h("div", { class: "mini-grid" });
+      MINI.LIST.forEach((m) => grid.append(h("button", { class: "mini-card", type: "button", style: `--mc:${m.c}`, onclick: () => begin(m.id) },
+        h("span", { class: "mi", html: MINI.icon(m.id, 24) }), h("span", { class: "tag" }, m.unit), h("h3", {}, m.name), h("p", {}, m.rule))));
+      grid.append(h("button", { class: "mini-card rand", type: "button", onclick: () => begin("random") }, h("h3", {}, "🎲 عشوائي"), h("p", {}, "خل الحظ يختار التحدي")));
+      return grid;
+    }
+    function render() {
+      if (st.run && st.phase !== "play") { st.run.stop(); st.run = null; }
+      const b = body(); b.innerHTML = "";
+      if (st.phase === "pick") {
+        setTurn(null);
+        b.append(h("div", { class: "band-head", style: "margin-bottom:14px" }, h("div", {}, h("h2", { style: "font-size:1.8rem" }, "اختاروا التحدي"), h("p", {}, "كل فريق يلعب دوره على نفس الجهاز، والأفضل ياخذ 200 نقطة."))), pickGrid());
+      } else if (st.phase === "turn") {
+        setTurn(st.i);
+        const d = def();
+        b.append(h("div", { class: "panel", style: `max-width:560px;margin-inline:auto;--c:${tc(st.i)}` },
+          h("div", { class: "turn-bar", style: "margin:0" }, turnPill(st.i), h("span", { class: "muted", style: "font-weight:600" }, (st.i + 1) + " من " + S.teams.length)),
+          h("div", { class: "g-head", style: `--c:${d.c}` }, h("span", { class: "g-ic", html: MINI.icon(d.id, 22) }), h("h3", { style: "font-size:1.6rem" }, d.name)),
+          h("p", { style: "font-size:1.05rem" }, d.rule),
+          h("p", { class: "muted", style: "font-size:.92rem" }, "واحد من " + S.teams[st.i].name + " يمسك الجهاز. " + d.unit + "."),
+          st.res.length ? h("div", { class: "mini-rows" }, st.res.map((r, i) => h("div", { class: "mini-row", style: `--c:${tc(i)}` }, h("span", { class: "rk" }, "✓"), h("span", { class: "nm" }, S.teams[i].name), h("span", { class: "sc" }, r.label)))) : null,
+          h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: () => { st.phase = "play"; render(); } }, "جاهزين، ابدأ")));
+        const go = b.querySelector("[data-go]"); if (go) go.focus({ preventScroll: true });
+      } else if (st.phase === "play") {
+        const box = h("div", { class: "mg-host" }); b.append(box);
+        st.run = MINI.run(st.ch, box, (Date.now() ^ (st.i * 7919)) | 0, (s, label) => {
+          st.res[st.i] = { s, label }; st.run = null;
+          setTimeout(() => {
+            if (st.phase !== "play") return;
+            st.i++;
+            if (st.i < S.teams.length) { st.phase = "turn"; render(); } else finishRound();
+          }, 1600);
+        });
+      } else {
+        const d = def();
+        b.append(h("div", { class: "panel", style: "max-width:600px;margin-inline:auto" },
+          h("h2", { class: "big-msg", style: "margin:0" }, st.rows.filter((r) => r.win).length > 1 ? "تعادل!" : "الجولة لـ" + S.teams[st.rows[0].i].name),
+          h("p", { class: "muted" }, d.name + " · " + d.unit + " · الفايز ياخذ 200"),
+          h("div", { class: "mini-rows" }, st.rows.map((r, k) => h("div", { class: "mini-row" + (r.win ? " win" : ""), style: `--c:${tc(r.i)}` }, h("span", { class: "rk" }, r.win ? "👑" : k + 1), h("span", { class: "nm" }, S.teams[r.i].name), h("span", { class: "sc" }, r.label)))),
+          h("div", { class: "q-row" },
+            h("button", { class: "btn btn-gold", type: "button", onclick: () => { st.phase = "pick"; render(); } }, "تحدي ثاني"),
+            h("button", { class: "btn btn-soft", type: "button", onclick: () => begin(st.ch) }, "نفس التحدي"),
+            h("button", { class: "btn btn-soft", type: "button", onclick: () => begin("random") }, "🎲 عشوائي"))));
+      }
+    }
+    G.cleanup = () => { if (st.run) st.run.stop(); st.run = null; st.phase = "gone"; };
+    render();
+  }
+
   /* ---------- 7. البقاء (شاشة وحدة) ---------- */
   function startSurvive() {
     G.noTeams = false; setTurn(null);
@@ -1142,5 +1219,5 @@
   renderSound(); heroHex(); renderTeams(); renderCats(); renderGames(); renderScores();
 
   /* shared with online.js */
-  window.J = { h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
+  window.J = { h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, renderMinis, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
 })();

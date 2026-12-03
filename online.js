@@ -32,9 +32,8 @@
   function clearTimers() { timers.forEach(clearTimeout); timers = []; }
   function later(ms, fn) { timers.push(setTimeout(fn, ms)); }
   function teardown() {
-    clearTimers(); stopTick();
-    try { if (peer) peer.destroy(); } catch (e) { /* already closed */ }
-    peer = null; conn = null; conns.clear(); isHost = false; R = null; GI = null; V = null;
+    clearTimers(); stopTick(); teardownNet();
+    conns.clear(); isHost = false; R = null; GI = null; V = null;
     $("#onlineScores").innerHTML = ""; $("#onlineTitle").textContent = "العب من الجوالات";
   }
 
@@ -85,50 +84,204 @@
     peerLoading = tryOne(0).catch(() => { peerLoading = null; throw new Error("peer"); });
     return peerLoading;
   }
-  const withPeer = (err, fn) => { say(err, "جاري تجهيز الاتصال..."); loadPeer().then(fn, () => fail(err, "ما قدرت أحمّل نظام الاتصال. تأكد من الإنترنت وجرّب مرة ثانية.")); };
+  /* Relay fallback: a tiny MQTT 3.1.1 client over WebSocket to free public brokers.
+     Direct P2P (PeerJS) fails on some mobile networks; the relay works anywhere WebSocket does. */
+  const BROKERS = ["wss://broker.emqx.io:8084/mqtt", "wss://broker.hivemq.com:8884/mqtt", "wss://test.mosquitto.org:8081/mqtt"];
+  const TOPIC = (code, dir) => "jm7k2x/jamaa/v2/" + code + "/" + dir;
+  function MiniMQTT(url) {
+    const ev = {}, enc = new TextEncoder(), dec = new TextDecoder();
+    let ws = null, buf = new Uint8Array(0), ping = null, alive = false, idN = 1, dead = false;
+    const emit = (k, a, b) => { if (ev[k]) ev[k](a, b); };
+    const str = (s) => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+    const vlen = (n) => { const o = []; do { let d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; o.push(d); } while (n > 0); return o; };
+    const raw = (u8) => { if (ws && ws.readyState === 1) ws.send(u8); };
+    const pkt = (hd, body) => raw(new Uint8Array([hd, ...vlen(body.length), ...body]));
+    function handle(type, flags, body) {
+      if (type === 2) {
+        if (body[1] === 0) { alive = true; ping = setInterval(() => raw(new Uint8Array([0xC0, 0])), 25000); emit("open"); }
+        else { try { ws.close(); } catch (e) { /* */ } }
+      } else if (type === 3) {
+        const tl = (body[0] << 8) | body[1];
+        let p = 2 + tl; if ((flags >> 1) & 3) p += 2;
+        emit("message", dec.decode(body.subarray(2, 2 + tl)), dec.decode(body.subarray(p)));
+      }
+    }
+    function parse() {
+      for (;;) {
+        if (buf.length < 2) return;
+        let m = 1, v = 0, i = 1, c;
+        do { if (i >= buf.length) return; c = buf[i++]; v += (c & 127) * m; m *= 128; } while (c & 128);
+        if (buf.length < i + v) return;
+        const hd = buf[0], body = buf.slice(i, i + v); buf = buf.slice(i + v);
+        handle(hd >> 4, hd & 15, body);
+      }
+    }
+    const api = {
+      on(k, f) { ev[k] = f; return api; },
+      connect() {
+        if (dead) return;
+        try { ws = new WebSocket(url, "mqtt"); } catch (e) { return emit("down"); }
+        ws.binaryType = "arraybuffer";
+        ws.onopen = () => pkt(0x10, [...str("MQTT"), 4, 2, 0, 60, ...str("jm" + Math.random().toString(36).slice(2, 12))]);
+        ws.onmessage = (e) => { const d = new Uint8Array(e.data), b = new Uint8Array(buf.length + d.length); b.set(buf); b.set(d, buf.length); buf = b; parse(); };
+        ws.onclose = ws.onerror = () => { if (ping) clearInterval(ping); ping = null; alive = false; ws.onclose = ws.onerror = null; buf = new Uint8Array(0); emit("down"); };
+      },
+      sub(topic) { const id = idN++; pkt(0x82, [id >> 8, id & 255, ...str(topic), 0]); },
+      pub(topic, text) {
+        const t = enc.encode(topic), p = enc.encode(text), rl = 2 + t.length + p.length, L = vlen(rl);
+        const out = new Uint8Array(1 + L.length + rl); out[0] = 0x30; out.set(L, 1);
+        let o = 1 + L.length; out[o++] = t.length >> 8; out[o++] = t.length & 255; out.set(t, o); out.set(p, o + t.length);
+        raw(out);
+      },
+      close() { dead = true; alive = false; if (ping) clearInterval(ping); try { if (ws) { ws.onclose = ws.onerror = null; ws.close(); } } catch (e) { /* */ } },
+      get ok() { return alive; }
+    };
+    return api;
+  }
+  let relays = [], relayCode = "", beat = null;
+  function startRelays(code, dir, onOpen, onMsg) {
+    relayCode = code;
+    relays = BROKERS.map((u) => {
+      const m = MiniMQTT(u);
+      m.on("open", () => { m.sub(TOPIC(code, dir)); onOpen(m); })
+        .on("message", (t, txt) => { let o; try { o = JSON.parse(txt); } catch (e) { return; } if (o && typeof o === "object") onMsg(m, o); })
+        .on("down", () => { if (relays.includes(m)) later2(4000, () => relays.includes(m) && m.connect()); });
+      m.connect();
+      return m;
+    });
+  }
+  function stopRelays(keep) { relays.forEach((m) => { if (m !== keep) m.close(); }); relays = keep ? [keep] : []; }
+  const pubAll = (dir, o) => { const txt = JSON.stringify(o); relays.forEach((m) => { if (m.ok) m.pub(TOPIC(relayCode, dir), txt); }); };
+  // timers that survive clearTimers() (game timers) but die on teardown
+  let netTimers = [];
+  const later2 = (ms, fn) => netTimers.push(setTimeout(fn, ms));
+
+  /* ---------- host ---------- */
   function createRoom(err, tries) {
     tries = tries || 0;
-    if (!window.Peer) return withPeer(err, () => createRoom(err, tries));
     const code = Array.from({ length: 4 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ"[(Math.random() * 24) | 0]).join("");
     say(err, "جاري تجهيز الغرفة...");
-    peer = new Peer(PREFIX + code, { debug: 0 });
-    peer.on("open", () => {
+    let ready = false;
+    const go = () => {
+      if (ready) return; ready = true;
       isHost = true; R = newRoom(code); addPlayer(pid, myName);
       store.set("lastcode", code); history.replaceState(null, "", "#room-" + code);
       broadcast();
+      beat = setInterval(hostBeat, 5000);
+    };
+    // relay path
+    startRelays(code, "up", () => go(), (m, o) => {
+      if (!R || typeof o.pid !== "string") return;
+      const p = o.pid.slice(0, 16);
+      let c = conns.get(p);
+      if (c && c.kind === "p2p" && c.open) return;           // already connected directly
+      if (!c || c.kind !== "relay" || !c.open) {
+        if (o.t !== "join" && !R.players[p]) return;
+        c = { kind: "relay", open: true, pid: p, seen: Date.now(), send() {}, close() { this.open = false; } };
+        conns.set(p, c);
+      }
+      c.seen = Date.now();
+      if (o.t === "ping") { if (R.players[p] && !R.players[p].on) { R.players[p].on = true; broadcast(); } return; }
+      onMsg(c, o);
     });
-    peer.on("connection", (c) => {
-      c.on("data", (m) => onMsg(c, m));
-      c.on("close", () => { if (c.pid && R && R.players[c.pid] && conns.get(c.pid) === c) { R.players[c.pid].on = false; conns.delete(c.pid); broadcast(); } });
-    });
-    peer.on("error", (e) => {
-      if (e.type === "unavailable-id" && tries < 3) { peer.destroy(); createRoom(err, tries + 1); }
-      else if (!R) fail(err, "ما قدرت أسوي غرفة (" + (e.type || "خطأ") + "). جرّب مرة ثانية.");
-    });
-    peer.on("disconnected", () => { try { peer.reconnect(); } catch (e) { /* ignore */ } });
+    // direct path (optional)
+    loadPeer().then(() => {
+      if (!relays.length && !ready) return;                 // torn down meanwhile
+      peer = new Peer(PREFIX + code, { debug: 0 });
+      peer.on("open", go);
+      peer.on("connection", (c) => {
+        c.kind = "p2p";
+        c.on("data", (m) => onMsg(c, m));
+        c.on("close", () => { if (c.pid && R && R.players[c.pid] && conns.get(c.pid) === c) { R.players[c.pid].on = false; conns.delete(c.pid); broadcast(); } });
+      });
+      peer.on("error", () => { /* relay still works */ });
+      peer.on("disconnected", () => { try { peer.reconnect(); } catch (e) { /* ignore */ } });
+    }, () => { /* no PeerJS: relay only */ });
+    later2(15000, () => { if (!ready) { fail(err, "ما قدرت أسوي غرفة. تأكد من الإنترنت وجرّب مرة ثانية."); teardownNet(); } });
   }
-  function joinRoom(code, err) {
-    if (!window.Peer) return withPeer(err, () => joinRoom(code, err));
-    say(err, "جاري الاتصال بالغرفة...");
-    peer = new Peer({ debug: 0 });
-    const giveUp = setTimeout(() => { if (!V) { fail(err, "ما قدرت أتصل. تأكد من الرمز وإن صاحب الغرفة فاتح الصفحة."); try { peer.destroy(); } catch (e) { /* */ } } }, 15000);
-    peer.on("open", () => {
-      conn = peer.connect(PREFIX + code, { reliable: true });
-      conn.on("open", () => conn.send({ t: "join", pid, name: myName }));
-      conn.on("data", (m) => { if (m && m.t === "state") { clearTimeout(giveUp); V = m.s; recvAt = Date.now(); store.set("lastcode", code); if (location.hash !== "#room-" + code) history.replaceState(null, "", "#room-" + code); render(); } });
-      conn.on("close", () => { if (V) { teardown(); renderEntry("انقطع الاتصال بالغرفة. يمكن صاحب الغرفة قفل الصفحة.", code); } });
+  function hostBeat() {
+    if (!R) return;
+    let changed = false;
+    conns.forEach((c, p) => {
+      if (c.kind === "relay" && c.open && Date.now() - c.seen > 20000 && R.players[p] && R.players[p].on) { R.players[p].on = false; changed = true; }
     });
-    peer.on("error", (e) => { if (e.type === "peer-unavailable") { clearTimeout(giveUp); fail(err, "ما فيه غرفة بهذا الرمز."); try { peer.destroy(); } catch (x) { /* */ } } });
+    if ([...conns.values()].some((c) => c.kind === "relay" && c.open)) pubAll("down", { t: "hb" });
+    if (changed) broadcast();
   }
+  const lastN = {};
   function onMsg(c, m) {
     if (!m || !R) return;
     if (m.t === "join" && typeof m.pid === "string") {
-      const old = conns.get(m.pid); if (old && old !== c) try { old.close(); } catch (e) { /* */ }
-      c.pid = m.pid.slice(0, 16); conns.set(c.pid, c);
-      addPlayer(c.pid, String(m.name || "لاعب").slice(0, 16)); broadcast();
-    } else if (m.t === "act" && c.pid && m.a && typeof m.a === "object") act(c.pid, m.a);
+      const p = m.pid.slice(0, 16);
+      const old = conns.get(p); if (old && old !== c) try { old.close(); } catch (e) { /* */ }
+      c.pid = p; conns.set(p, c);
+      addPlayer(p, String(m.name || "لاعب").slice(0, 16)); broadcast();
+    } else if (m.t === "act" && c.pid && m.a && typeof m.a === "object") {
+      if (typeof m.n === "number") { if (m.n <= (lastN[c.pid] || 0)) return; lastN[c.pid] = m.n; }
+      act(c.pid, m.a);
+    }
   }
-  const send = (a) => { if (isHost) act(pid, a); else if (conn && conn.open) conn.send({ t: "act", a }); };
+
+  /* ---------- player ---------- */
+  let via = null, lastSent = 0, lastHeard = 0;
+  function joinRoom(code, err) {
+    say(err, "جاري الاتصال بالغرفة...");
+    via = null;
+    const gotState = (src, s) => {
+      lastHeard = Date.now();
+      if (!via) {
+        via = src;
+        if (src === "p2p") stopRelays(); else { stopRelays(src); try { if (peer) peer.destroy(); } catch (e) { /* */ } peer = null; conn = null; }
+        store.set("lastcode", code);
+        if (location.hash !== "#room-" + code) history.replaceState(null, "", "#room-" + code);
+        beat = setInterval(() => {
+          if (via !== "p2p") via.pub(TOPIC(code, "up"), JSON.stringify({ t: "ping", pid }));
+          if (via !== "p2p" && Date.now() - lastHeard > 25000) lost(code);
+        }, 5000);
+      }
+      if (src !== via) return;
+      V = s; recvAt = Date.now(); render();
+    };
+    const hello = JSON.stringify({ t: "join", pid, name: myName });
+    // relay path: say hello on every broker until the host answers
+    startRelays(code, "down", (m) => {
+      const up = TOPIC(code, "up");
+      m.pub(up, hello);
+      const retry = () => { if (!via && relays.includes(m) && m.ok) { m.pub(up, hello); later2(3000, retry); } };
+      later2(3000, retry);
+    }, (m, o) => {
+      if (o.t === "state" && o.s) gotState(m, o.s);
+      else if (o.t === "hb" && via === m) lastHeard = Date.now();
+    });
+    // direct path
+    loadPeer().then(() => {
+      if (via) return;
+      peer = new Peer({ debug: 0 });
+      peer.on("open", () => {
+        if (via) return;
+        conn = peer.connect(PREFIX + code, { reliable: true });
+        conn.on("open", () => conn.send({ t: "join", pid, name: myName }));
+        conn.on("data", (m) => { if (m && m.t === "state") gotState("p2p", m.s); });
+        conn.on("close", () => { if (via === "p2p") lost(code); });
+      });
+      peer.on("error", () => { /* relay may still work */ });
+    }, () => { /* relay only */ });
+    later2(15000, () => { if (!via) { fail(err, "ما قدرت أتصل. تأكد من الرمز وإن صاحب الغرفة فاتح الصفحة."); teardownNet(); } });
+  }
+  function lost(code) { if (!V) return; teardown(); renderEntry("انقطع الاتصال بالغرفة. يمكن صاحب الغرفة قفل الصفحة.", code); }
+  const send = (a) => {
+    if (isHost) return act(pid, a);
+    const msg = { t: "act", a, pid, n: (lastSent = Math.max(Date.now(), lastSent + 1)) };
+    if (via === "p2p") { if (conn && conn.open) conn.send(msg); }
+    else if (via) via.pub(TOPIC(relayCode, "up"), JSON.stringify(msg));
+  };
+  function teardownNet() {
+    netTimers.forEach(clearTimeout); netTimers = [];
+    if (beat) clearInterval(beat); beat = null;
+    stopRelays(); via = null;
+    try { if (peer) peer.destroy(); } catch (e) { /* already closed */ }
+    peer = null; conn = null;
+  }
 
   /* ---------- host state ---------- */
   function newRoom(code) {
@@ -158,7 +311,12 @@
   function broadcast() {
     if (!R) return;
     const s = publicState();
-    conns.forEach((c) => { if (c.open) try { c.send({ t: "state", s }); } catch (e) { /* dropped */ } });
+    let relayed = false;
+    conns.forEach((c) => {
+      if (c.kind === "relay") { relayed = relayed || c.open; return; }
+      if (c.open) try { c.send({ t: "state", s }); } catch (e) { /* dropped */ }
+    });
+    if (relayed) pubAll("down", { t: "state", s });
     V = s; recvAt = Date.now(); render();
   }
   function finish(rows) {
@@ -581,7 +739,8 @@
         seg("اللي تنفجر عنده", V.bomb.elim, [[false, "يكمل"], [true, "يطلع"]], (v) => send({ k: "bombcfg", v: { elim: v } })))));
     b.append(catHead, h("div", { style: "margin-bottom:28px" }, picker()));
     const games = h("div", { class: "games" });
-    J.GAMES.forEach((g) => games.append(h("button", { class: "game-card", type: "button", style: `--c:${g.c}`, onclick: () => send({ k: "start", id: g.id }) },
+    const SUITS = [["♠", "#16241d"], ["♥", "#b8322a"], ["♦", "#b8322a"], ["♣", "#16241d"]];
+    J.GAMES.forEach((g, i) => games.append(h("button", { class: "game-card", type: "button", "data-s": SUITS[i % 4][0], style: `--c:${g.c};--suit:${SUITS[i % 4][1]}`, onclick: () => send({ k: "start", id: g.id }) },
       h("div", { class: "art", html: J.ART[g.id]() }), h("div", { class: "body" }, h("h3", {}, g.name), h("p", {}, "ابدأ اللعبة لكل اللي في الغرفة")))));
     b.append(h("h2", { style: "font-size:1.8rem;margin-bottom:14px" }, "اختر اللعبة"), games);
   }
@@ -848,6 +1007,114 @@
         g.duel && g.duel.ans != null ? h("p", { class: "muted" }, "حل المعادلة: س = " + g.duel.ans) : null));
     }
     b.append(top, h("div", { class: "ladder-layout", style: "grid-template-columns:1fr 1fr" }, J.pyramidEl(g.lv, names), right), ownerBar());
+  };
+
+  /* ---------- تحديات سريعة: الكل يلعب بنفس الوقت من جواله، وأفضل نتيجة في الفريق تنحسب ---------- */
+  MAKERS.mini = function () {
+    const g = { id: "mini", stage: "pick", ch: null, seed: 0, round: 0, names: {}, team: {}, scores: {}, labels: {}, rows: null, endsAt: null, turnTeam: null };
+    R.game = g;
+    let parts = [];
+    function begin(id) {
+      const M = window.MINI;
+      if (id === "random") id = shuffle(M.LIST.filter((x) => x.id !== g.ch))[0].id;
+      const d = M.get(id); if (!d) return;
+      clearTimers();
+      parts = R.order.filter((p) => R.players[p].on && inGame(R.players[p].team));
+      g.ch = id; g.round++; g.seed = (Math.random() * 2147483647) | 0; g.scores = {}; g.labels = {}; g.rows = null;
+      g.names = {}; g.team = {};
+      parts.forEach((p) => { g.names[p] = pname(p); g.team[p] = teamOf(p); });
+      g.stage = "intro"; g.endsAt = Date.now() + 6000;
+      later(6000, () => { g.stage = "play"; g.endsAt = Date.now() + (d.max + 20) * 1000; later((d.max + 20) * 1000, close); broadcast(); });
+      broadcast();
+    }
+    function close() {
+      if (g.stage !== "play") return;
+      clearTimers();
+      const best = {};
+      parts.forEach((p) => {
+        if (!(p in g.scores)) return;
+        const t = g.team[p], s = g.scores[p];
+        if (!best[t] || window.MINI.cmp(g.ch, s, best[t].s) > 0) best[t] = { s, label: g.labels[p], by: g.names[p] };
+      });
+      const rows = Object.keys(best).map((t) => Object.assign({ t: +t }, best[t])).sort((a, b) => window.MINI.cmp(g.ch, b.s, a.s));
+      const top = rows.length ? rows[0].s : null;
+      rows.forEach((r) => { r.win = r.s === top; if (r.win) addScore(r.t, 200); });
+      g.rows = rows; g.stage = "round"; g.endsAt = null;
+      broadcast();
+    }
+    return {
+      act(p, a) {
+        const owner = p === R.owner;
+        if (a.k === "mpick" && owner && (g.stage === "pick" || g.stage === "round") && typeof a.id === "string") begin(a.id);
+        else if (a.k === "mback" && owner && g.stage === "round") { g.stage = "pick"; broadcast(); }
+        else if (a.k === "mscore" && g.stage === "play" && parts.includes(p) && !(p in g.scores) && typeof a.s === "number" && isFinite(a.s)) {
+          g.scores[p] = a.s; g.labels[p] = String(a.label || "").slice(0, 24);
+          if (parts.every((x) => x in g.scores || !R.players[x].on)) close(); else broadcast();
+        }
+      }
+    };
+  };
+
+  let miniRun = { key: null, el: null, run: null, sent: null };
+  VIEWS.mini = function (b, g) {
+    const M = window.MINI, d = g.ch ? M.get(g.ch) : null, mt = myTeam();
+    const key = g.round + "|" + pid, amIn = g.team[pid] !== undefined;
+    if (g.stage !== "play" && miniRun.run) { miniRun.run.stop(); miniRun = { key: null, el: null, run: null, sent: null }; }
+    const wrap = h("div", { style: "max-width:640px;margin-inline:auto;display:grid;gap:16px" });
+    if (g.stage === "pick") {
+      if (isOwner()) {
+        const grid = h("div", { class: "mini-grid" });
+        M.LIST.forEach((m) => grid.append(h("button", { class: "mini-card", type: "button", style: `--mc:${m.c}`, onclick: () => send({ k: "mpick", id: m.id }) },
+          h("span", { class: "mi", html: M.icon(m.id, 24) }), h("span", { class: "tag" }, m.unit), h("h3", {}, m.name), h("p", {}, m.rule))));
+        grid.append(h("button", { class: "mini-card rand", type: "button", onclick: () => send({ k: "mpick", id: "random" }) }, h("h3", {}, "🎲 عشوائي"), h("p", {}, "خل الحظ يختار")));
+        wrap.append(h("div", {}, h("h2", { style: "font-size:1.8rem" }, "اختر التحدي"), h("p", { class: "muted" }, "الكل يلعب بنفس الوقت من جواله. أفضل نتيجة في كل فريق تنحسب، والفريق الأفضل ياخذ 200.")), grid);
+      } else wrap.append(h("div", { class: "panel", style: "text-align:center;align-items:center" }, h("p", { class: "big-msg" }, "استعدوا..."), h("p", { class: "muted" }, "صاحب الغرفة يختار التحدي الجاي.")));
+    } else if (g.stage === "intro") {
+      wrap.append(h("div", { class: "panel", style: `text-align:center;align-items:center;--c:${d.c}` },
+        h("span", { class: "g-ic", style: `--c:${d.c};width:64px;height:64px`, html: M.icon(d.id, 34) }),
+        h("h2", { class: "big-msg", style: "margin:0" }, d.name),
+        h("p", { style: "font-size:1.05rem" }, d.rule),
+        h("p", { class: "muted" }, d.unit + " · أفضل لاعب في كل فريق يمثّله"),
+        h("p", { style: "font-weight:700" }, "يبدأ بعد ", leftEl(g.left)),
+        amIn ? null : h("p", { class: "muted" }, "أنت تتفرج هالجولة.")));
+    } else if (g.stage === "play") {
+      const mineDone = g.scores[pid] !== undefined || (miniRun.key === key && miniRun.sent);
+      if (amIn && !mineDone) {
+        if (miniRun.key !== key) {
+          const el = h("div", { class: "mg-host" });
+          miniRun = { key, el, run: null, sent: null };
+          miniRun.run = M.run(g.ch, el, g.seed, (s, label) => { miniRun.sent = { s, label }; send({ k: "mscore", s, label }); });
+        }
+        wrap.append(miniRun.el);
+      } else {
+        const done = Object.keys(g.team).filter((p) => g.scores[p] !== undefined).length;
+        const mine = g.labels[pid] || (miniRun.sent && miniRun.sent.label);
+        const list = h("div", { class: "mini-rows" });
+        for (let i = 0; i < V.teamCount; i++) {
+          const ps = Object.keys(g.team).filter((p) => g.team[p] === i);
+          if (!ps.length) continue;
+          list.append(h("div", { class: "mini-row", style: `--c:${tc(i)}` }, h("span", { class: "rk" }, ps.filter((p) => g.scores[p] !== undefined).length + "/" + ps.length),
+            h("span", { class: "nm" }, tName(i), h("span", { class: "by" }, ps.map((p) => g.names[p] + (g.scores[p] !== undefined ? " ✓" : "")).join("، "))), h("span", {})));
+        }
+        wrap.append(h("div", { class: "panel", style: "text-align:center;align-items:center" },
+          mine ? h("div", { class: "mg-final", style: `--mc:${d.c}` }, h("span", { class: "muted" }, "نتيجتك"), h("strong", {}, mine)) : h("p", { class: "big-msg" }, d.name),
+          h("p", { class: "muted" }, "خلّص " + done + " من " + Object.keys(g.team).length + ". ننتظر الباقين..."),
+          h("p", { class: "muted", style: "font-size:.85rem" }, "ينتهي خلال ", leftEl(g.left))), list);
+      }
+    } else if (g.stage === "round") {
+      const rows = g.rows || [];
+      const ties = rows.filter((r) => r.win).length > 1;
+      wrap.append(h("div", { class: "panel" },
+        h("h2", { class: "big-msg", style: "margin:0" }, !rows.length ? "ما أحد لعب" : ties ? "تعادل!" : "الجولة لـ" + tName(rows[0].t)),
+        h("p", { class: "muted" }, d.name + " · " + d.unit + " · الفايز ياخذ 200"),
+        h("div", { class: "mini-rows" }, rows.map((r, k) => h("div", { class: "mini-row" + (r.win ? " win" : ""), style: `--c:${tc(r.t)}` },
+          h("span", { class: "rk" }, r.win ? "👑" : k + 1), h("span", { class: "nm" }, tName(r.t), h("span", { class: "by" }, "أفضل نتيجة: " + r.by)), h("span", { class: "sc" }, r.label)))),
+        isOwner() ? h("div", { class: "q-row" },
+          h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "mback" }) }, "تحدي ثاني"),
+          h("button", { class: "btn btn-soft", type: "button", onclick: () => send({ k: "mpick", id: g.ch }) }, "نفس التحدي"),
+          h("button", { class: "btn btn-soft", type: "button", onclick: () => send({ k: "mpick", id: "random" }) }, "🎲 عشوائي")) : h("p", { class: "muted" }, "صاحب الغرفة يختار الجاي.")));
+    }
+    b.append(wrap, ownerBar());
   };
 
   /* open straight into a room from a shared link: #room-ABCD */

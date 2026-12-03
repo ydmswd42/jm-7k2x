@@ -4,31 +4,40 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
-<meta name="theme-color" content="#0b1022">
+<meta name="theme-color" content="#070b1d">
 <title>ألعاب جَمعة</title>
 <meta name="description" content="ألعاب أسئلة جماعية للجلسات على شاشة وحدة">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=Changa:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
 <style>
 /* Layout: one host screen. Home = hero + three setup bands (teams, categories, games); each game opens as a full-screen stage. */
 :root {
   color-scheme: dark;
-  --bg: #0b1022;
-  --bg-2: #10183a;
-  --surface: #151f45;
-  --raised: #1c2856;
-  --line: #2b3a72;
-  --text: #eef1fb;
-  --muted: #9ba7cc;
-  --gold: #f5b53f;
+  /* هوية "سمرة البر": ليل الصحراء + طاولة البلوت */
+  --bg: #070b1d;
+  --bg-2: #0d1330;
+  --surface: #121a3a;
+  --raised: #1b2450;
+  --line: #2c3460;
+  --text: #f6ead2;
+  --muted: #b9b09b;
+  --gold: #f5c66b;
   --teal: #2cc9b5;
-  --coral: #ff6b5a;
-  --sky: #5ba8ff;
-  --good: #3ddc84;
-  --bad: #ff5a5f;
+  --coral: #ff7a5c;
+  --sky: #6fb0ff;
+  --good: #6ee2a0;
+  --bad: #ff6b5f;
   --gold-ink: #2a1a00;
-  --display: "Lalezar", "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
+  --felt: #0f3d2c;
+  --felt-2: #17583f;
+  --wood: #5a3420;
+  --card: #fbf7ec;
+  --card-ink: #16241d;
+  --card-edge: #dacfb2;
+  --sadu: #b8322a;
+  --ruqaa: "Aref Ruqaa", "Changa", serif;
+  --display: "Changa", "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
   --body: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, sans-serif;
   --r-s: 10px;
   --r-m: 16px;
@@ -206,6 +215,65 @@ button.chip-score:hover { transform: translateY(-2px); }
 .pk-n button[aria-pressed="true"] { background: var(--raised); color: var(--gold); }
 @media (max-width: 640px) { .pk-bar { position: static; } .pk-tools { width: 100%; } }
 #online .pk-bar { position: static; }
+
+/* ---------- تحديات سريعة ---------- */
+.mini-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 12px; }
+.mini-card { --mc: var(--gold); position: relative; overflow: hidden; display: grid; gap: 6px; align-content: start; text-align: start; padding: 16px; min-height: 132px; border-radius: var(--r-m); border: 1px solid var(--line); background: linear-gradient(160deg, color-mix(in srgb, var(--mc) 16%, var(--surface)), var(--surface) 60%); transition: transform .2s var(--ease), border-color .2s, box-shadow .2s; }
+.mini-card:hover { transform: translateY(-3px); border-color: var(--mc); box-shadow: 0 14px 30px -20px var(--mc); }
+.mini-card .mi { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; color: var(--mc); background: color-mix(in srgb, var(--mc) 16%, transparent); }
+.mini-card h3 { font-size: 1.25rem; }
+.mini-card p { font-size: .86rem; color: var(--muted); line-height: 1.55; }
+.mini-card .tag { position: absolute; top: 14px; inset-inline-end: 14px; font-size: .75rem; color: var(--mc); font-weight: 700; background: color-mix(in srgb, var(--mc) 12%, transparent); padding: 3px 10px; }
+.mini-card.rand { --mc: var(--gold); border-style: dashed; place-content: center; text-align: center; justify-items: center; }
+.mg-host { max-width: 560px; margin-inline: auto; }
+.mg { --mc: var(--gold); background: var(--surface); border: 1px solid color-mix(in srgb, var(--mc) 40%, var(--line)); border-radius: var(--r-l); padding: 16px; display: grid; gap: 14px; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.mg-head { display: flex; align-items: center; gap: 10px; }
+.mg-head b { font-family: var(--display); font-weight: 400; font-size: 1.35rem; flex: 1; }
+.mg-ic { color: var(--mc); display: inline-grid; }
+.mg-info { font-weight: 700; color: var(--mc); font-variant-numeric: tabular-nums; }
+.mg-arena { display: grid; gap: 14px; justify-items: center; min-height: 300px; align-content: center; }
+.mg-count { font-family: var(--display); font-size: 7rem; line-height: 1; color: var(--mc); }
+.mg-count.pop, .mg-word.pop { animation: mgPop .35s var(--ease); }
+@keyframes mgPop { from { transform: scale(.6); opacity: .3; } to { transform: none; opacity: 1; } }
+.mg-pad { width: 100%; min-height: 300px; border-radius: var(--r-l); display: grid; place-items: center; font-family: var(--display); font-size: 2.2rem; cursor: pointer; transition: background-color .08s; }
+.mg-pad.wait { background: #4a1d26; color: #ffb3b6; }
+.mg-pad.go { background: #1f8a4c; color: #fff; }
+.mg-pad.bad { background: #6b2a10; color: #ffd0b0; }
+.mg-pad.done { background: var(--raised); color: var(--gold); }
+.mg-big { font-family: var(--display); font-size: 4.5rem; line-height: 1; color: var(--mc); }
+.mg-tapbtn { width: min(78vw, 260px); aspect-ratio: 1; border-radius: 50%; border: 0; background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--mc) 70%, #fff), var(--mc)); color: #1a0d00; font-family: var(--display); font-size: 2.4rem; box-shadow: 0 10px 0 color-mix(in srgb, var(--mc) 50%, #000), 0 20px 40px -18px var(--mc); }
+.mg-tapbtn.hit { animation: mgHit .12s; }
+@keyframes mgHit { 50% { transform: translateY(6px) scale(.97); box-shadow: 0 4px 0 color-mix(in srgb, var(--mc) 50%, #000); } }
+.mg-grid { display: grid; gap: 8px; width: 100%; }
+.mg-grid.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.mg-grid.g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 360px; }
+.mg-grid.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 320px; }
+.mg-cell { aspect-ratio: 1; border-radius: 14px; border: 1.5px solid var(--line); background: var(--bg-2); font-family: var(--display); font-size: 1.8rem; }
+.mg-cell.ok { background: color-mix(in srgb, var(--mc) 25%, var(--bg-2)); border-color: var(--mc); color: var(--mc); opacity: .55; }
+.mg-cell.no { animation: mgShake .3s; border-color: var(--bad); }
+@keyframes mgShake { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.mg-word { font-family: var(--display); font-size: clamp(3rem, 16vw, 4.5rem); line-height: 1.1; min-height: 1.2em; }
+.mg-sub { color: var(--muted); font-weight: 600; }
+.mg-opts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; width: 100%; }
+.mg-opts.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.mg-opt { min-height: 64px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--bg-2); font-weight: 700; font-size: 1.2rem; }
+.mg-opt:active { background: var(--raised); }
+.mg-simon { aspect-ratio: 1; border-radius: 22px; border: 0; background: color-mix(in srgb, var(--sc) 30%, var(--bg-2)); transition: background-color .1s, transform .1s, box-shadow .1s; }
+.mg-simon.lit { background: var(--sc); transform: scale(1.04); box-shadow: 0 0 30px -4px var(--sc); }
+.mg-simon:disabled { cursor: default; }
+.mg-hole { aspect-ratio: 1; border-radius: 50%; border: 0; background: radial-gradient(circle, #070b18 55%, var(--bg-2) 56%); position: relative; }
+.mg-hole::after { content: ""; position: absolute; inset: 18%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff 0 8%, var(--mc) 9% 45%, #fff 46% 55%, var(--mc) 56%); transform: scale(0); transition: transform .12s var(--ease); }
+.mg-hole.up::after { transform: scale(1); }
+.mg-hole.got { background: radial-gradient(circle, color-mix(in srgb, var(--good) 40%, #070b18) 55%, var(--bg-2) 56%); }
+.mg-final { display: grid; gap: 4px; justify-items: center; text-align: center; }
+.mg-final strong { font-family: var(--display); font-weight: 400; font-size: 3rem; color: var(--mc); line-height: 1.2; }
+.mini-rows { display: grid; gap: 8px; }
+.mini-row { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 14px; background: var(--bg-2); border: 1.5px solid transparent; }
+.mini-row.win { border-color: var(--c); box-shadow: 0 10px 24px -18px var(--c); }
+.mini-row .nm { font-weight: 700; color: var(--c); }
+.mini-row .by { display: block; font-size: .82rem; color: var(--muted); font-weight: 500; }
+.mini-row .sc { font-family: var(--display); font-size: 1.35rem; }
+.mini-row .rk { font-family: var(--display); font-size: 1.3rem; color: var(--muted); min-width: 1.4em; text-align: center; }
 .cat-chip .edit { font-size: .8rem; opacity: .8; text-decoration: underline; }
 .cat-chip.add { border-style: dashed; color: var(--muted); background: transparent; }
 .cat-chip.add:hover { color: var(--gold); border-color: var(--gold); }
@@ -470,9 +538,133 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
   .hero-art .hex.a > span { background: var(--gold); color: var(--gold-ink); }
   .hero-art .hex.b > span { background: var(--teal); color: #032421; }
 }
+
+/* =========================================================
+   هوية "سمرة البر": ليل الصحراء للواجهة، وطاولة البلوت للألعاب
+   ========================================================= */
+#sky { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+#app { position: relative; z-index: 1; }
+body { background: var(--bg); }
+h1, h2, h3 { font-weight: 700; }
+.hero-facts b, .timer b, .pot b, .big-num, .counter b, .rung b, .standing .rank, .pk-ring b, .pk-meter strong, .q-head .pts, .holder b,
+.big-msg, .lteam h4, .room-code, .eq, .slot i, .tile, .cell-btn > span, .mg-count, .mg-big, .mg-word, .mg-final strong, .mini-row .sc, .mini-row .rk,
+.pyr-n, .step, .svg-t, .brand, .boom h2 { font-weight: 800; }
+.svg-t { font-family: var(--display); }
+
+/* top bar */
+.topbar { background: color-mix(in srgb, var(--bg) 72%, transparent); border-bottom-color: #f5c66b22; }
+.brand { font-family: var(--ruqaa); font-weight: 700; font-size: 2rem; color: var(--gold); padding-top: 6px; }
+.brand-mark { display: none; }
+
+/* hero: desert night */
+.hero { position: relative; overflow: hidden; padding-block: 0; min-height: min(88vh, 780px); display: grid; align-content: center; }
+.hero .wrap { position: relative; z-index: 2; display: block; padding-block: 72px 220px; }
+.hero h1 { font-family: var(--ruqaa); font-weight: 700; font-size: clamp(3rem, 8.5vw, 6.4rem); line-height: 1.2; color: var(--gold); text-wrap: balance; }
+.hero h1 .w { display: inline-block; }
+.hero p.lead { max-width: 46ch; color: var(--muted); }
+.eyebrow { color: var(--gold); font-family: var(--display); font-weight: 700; }
+.eyebrow::before { background: var(--gold); width: 12px; height: 12px; clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+.dunes { position: absolute; inset: auto 0 0; height: 60%; z-index: 1; pointer-events: none; }
+.dunes svg { position: absolute; inset: auto -6% 0; width: 112%; height: 100%; }
+.btn-gold { box-shadow: 0 7px 0 #a8743a; }
+.btn-gold:hover { box-shadow: 0 9px 0 #a8743a; }
+.btn-gold:active { box-shadow: 0 2px 0 #a8743a; }
+.btn-ghost { box-shadow: inset 0 0 0 1.5px #f5c66b66; color: var(--gold); background: #f5c66b0a; }
+.btn-ghost:hover { box-shadow: inset 0 0 0 1.5px var(--gold); background: #f5c66b1a; }
+.btn-soft:hover, .icon-btn:hover { background: #26306a; }
+
+/* sadu weave strip */
+.sadu { height: 22px; position: relative; z-index: 2; border-block: 3px solid #1c1410; background:
+  linear-gradient(135deg, var(--sadu) 25%, transparent 25%) 0 0/22px 22px,
+  linear-gradient(225deg, var(--sadu) 25%, transparent 25%) 0 0/22px 22px,
+  linear-gradient(315deg, #f6ead2 25%, transparent 25%) 11px 11px/22px 22px,
+  linear-gradient(45deg, #f6ead2 25%, transparent 25%) 11px 11px/22px 22px, #1c1410; }
+
+/* bands sit on the night sky */
+.band { border-top: 0; background: color-mix(in srgb, var(--bg) 55%, transparent); }
+.band-head h2 { font-family: var(--ruqaa); font-weight: 700; font-size: clamp(2.2rem, 4.4vw, 3.2rem); line-height: 1.25; color: var(--gold); }
+.step { font-family: var(--display); color: var(--muted); font-size: .95rem; font-weight: 700; }
+.team-card, .group, .pk-bar, .panel, .mini-card { background-color: color-mix(in srgb, var(--surface) 88%, transparent); }
+
+/* games: the baloot table */
+.table-band { background: radial-gradient(120% 70% at 50% 0, #d4a064, #8e5a30); padding-block: 48px 56px; }
+.felt { border-radius: 48px; background: radial-gradient(75% 70% at 50% 45%, var(--felt-2), var(--felt)); border: 12px solid var(--wood); box-shadow: inset 0 0 0 3px #f5c66b55, 0 30px 60px -30px #000; padding: clamp(22px, 4vw, 44px); }
+.felt .band-head p { color: #cfe3d6; }
+.felt .step { color: #9fd1b6; }
+.games { gap: 20px; }
+.game-card { background: var(--card); color: var(--card-ink); border: 2px solid var(--card-edge); border-radius: 18px; padding: 10px; box-shadow: 0 10px 24px -14px #000; transition: transform .3s var(--ease), box-shadow .3s; }
+.game-card:hover { transform: translateY(-8px); border-color: var(--card-edge); box-shadow: 0 22px 36px -18px #000; }
+.game-card::before, .game-card::after { content: attr(data-s); position: absolute; font-size: 1.3rem; line-height: 1; color: var(--suit, #b8322a); z-index: 2; }
+.game-card::before { top: 16px; right: 18px; }
+.game-card::after { bottom: 12px; left: 16px; transform: rotate(180deg); }
+.game-card .art { border-radius: 12px; background: color-mix(in srgb, var(--c) 18%, #0d1330); height: 140px; }
+.game-card .body { padding: 14px 8px 10px; }
+.game-card h3 { color: var(--card-ink); font-family: var(--display); font-weight: 800; }
+.game-card p { color: #4b5a52; }
+.game-card .tag { background: #efe7d3; color: #5a4a30; }
+.game-card .tag.new { background: color-mix(in srgb, var(--c) 28%, #fff); color: #3a2a10; }
+
+/* quick challenges: night cards with a gold hairline */
+.mini-card { border-color: #f5c66b2e; }
+
+/* game screens */
+.stage { background-color: var(--bg); background-image:
+  radial-gradient(1.2px 1.2px at 12% 18%, #fff9 50%, transparent 51%), radial-gradient(1px 1px at 33% 8%, #fff7 50%, transparent 51%),
+  radial-gradient(1.4px 1.4px at 58% 22%, #fffa 50%, transparent 51%), radial-gradient(1px 1px at 78% 12%, #fff6 50%, transparent 51%),
+  radial-gradient(1.2px 1.2px at 90% 30%, #fff8 50%, transparent 51%), radial-gradient(1px 1px at 22% 40%, #fff5 50%, transparent 51%),
+  radial-gradient(1px 1px at 68% 44%, #fff5 50%, transparent 51%), radial-gradient(28px 28px at 16% 26%, #ffd98a33, transparent 70%); background-attachment: fixed; }
+.stage::before { background: radial-gradient(900px 420px at 50% -10%, color-mix(in srgb, var(--c, var(--gold)) 14%, transparent), transparent 70%); }
+.stage-bar { border-bottom-color: #f5c66b22; }
+.stage-bar h2 { font-family: var(--ruqaa); color: var(--gold); font-size: 1.9rem; padding-top: 4px; }
+.modal-card { border-color: #f5c66b33; background: linear-gradient(180deg, #121a3a, #0d1330); }
+.q-text { font-family: var(--display); font-weight: 700; }
+
+/* board tiles: face-down cards */
+.bcol h3 { background: var(--felt); border-color: #2c6b4f; color: #f4f1e6; }
+.tile { color: var(--gold); background:
+  repeating-linear-gradient(45deg, #ffffff10 0 6px, transparent 6px 12px),
+  repeating-linear-gradient(-45deg, #ffffff10 0 6px, transparent 6px 12px), #7a1f1a;
+  box-shadow: inset 0 0 0 3px #7a1f1a, inset 0 0 0 5px #f6ead2aa, 0 6px 14px -8px #000; }
+.tile:hover { background-color: #962a22; transform: translateY(-4px); }
+.tile.done { background: color-mix(in srgb, var(--c, #2c3460) 40%, var(--felt)); box-shadow: none; color: #f4f1e666; }
+
+/* answer options: playing cards */
+.opt { position: relative; background: var(--card); color: var(--card-ink); border: 2px solid var(--card-edge); border-radius: 14px; box-shadow: 0 8px 18px -12px #000; padding-top: 16px; }
+.opt::before { position: absolute; top: 5px; right: 9px; font-size: .95rem; line-height: 1; color: #b8322a; }
+.opts > .opt:nth-child(4n+1)::before { content: "♠"; color: #16241d; }
+.opts > .opt:nth-child(4n+2)::before { content: "♥"; }
+.opts > .opt:nth-child(4n+3)::before { content: "♦"; }
+.opts > .opt:nth-child(4n+4)::before { content: "♣"; color: #16241d; }
+.opt:hover { border-color: var(--gold); transform: translateY(-5px); }
+.opt.correct { background: #e3f7ea; border-color: #2e9d63; color: #0d3a22; }
+.opt.wrong { background: #fde6e2; border-color: #d4483a; color: #5a1410; }
+.opt.mine { box-shadow: 0 0 0 3px var(--gold), 0 8px 18px -12px #000; }
+
+/* results: the score sheet (الصكّة) */
+.results h2 { font-family: var(--ruqaa); }
+.standings { background: #fbf7ec; color: #1d2a40; border-radius: 6px; padding: 8px 18px 14px; transform: rotate(-1deg); box-shadow: 0 24px 40px -26px #000; gap: 0; }
+.standing { background: transparent; border-radius: 0; border-inline-start: 6px solid var(--c); border-bottom: 1.5px solid #c9d6ee; min-height: 52px; padding: 6px 14px; font-family: var(--ruqaa); font-size: 1.45rem; }
+.standing .rank { color: #8a7a5a; }
+.standing .s { color: #c0392b; font-family: var(--ruqaa); }
+
+/* online lobby room code: cards on felt */
+.room-code i { background: var(--card); color: #7a1f1a; border-color: var(--card-edge); box-shadow: 0 6px 0 -1px #00000055; }
+
+/* click spark layer */
+#spark { position: fixed; inset: 0; z-index: 120; pointer-events: none; }
+
+@media (max-width: 860px) {
+  .hero .wrap { padding-block: 48px 170px; }
+  .felt { border-radius: 28px; border-width: 8px; }
+}
+@media (max-width: 560px) {
+  .hero { min-height: 0; }
+  .dunes { height: 42%; }
+}
 </style>
 </head>
 <body>
+<canvas id="sky" aria-hidden="true"></canvas>
 <div id="app" dir="rtl" lang="ar">
   <header class="topbar">
     <div class="wrap">
@@ -484,27 +676,34 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
   </header>
 
   <main id="top">
-    <section class="hero">
+    <section class="hero" id="hero">
+      <div class="dunes" aria-hidden="true">
+        <svg viewBox="0 0 1200 300" preserveAspectRatio="none" data-depth="12"><path d="M0 150 Q 220 70 450 130 T 900 100 T 1200 120 V300 H0Z" fill="#241a2c"/></svg>
+        <svg viewBox="0 0 1200 300" preserveAspectRatio="none" data-depth="26"><path d="M0 205 Q 270 120 540 195 T 1020 165 T 1200 185 V300 H0Z" fill="#4e3226"/></svg>
+        <svg viewBox="0 0 1200 300" preserveAspectRatio="none" data-depth="44"><path d="M0 250 Q 320 185 660 245 T 1200 230 V300 H0Z" fill="#a8683a"/></svg>
+      </div>
       <div class="wrap">
         <div data-enter>
           <div>
-            <span class="eyebrow">ألعاب أسئلة للجلسات</span>
-            <h1>ليلة ألعاب كاملة<br>على <em>شاشة وحدة</em></h1>
-            <p class="lead">قسّموا الجلسة فرق، اختاروا الأقسام اللي تحبونها، وخلّوا واحد يدير اللعب من التلفزيون أو اللابتوب. ما يحتاج تسجيل ولا تحميل.</p>
+            <span class="eyebrow">ألعاب أسئلة للجلسات والسمرات</span>
+            <h1 class="split">سهيل طلع، والسمرة بدت</h1>
+            <p class="lead">قسّموا الجلسة فرق، اختاروا الأقسام، واسحبوا ورقة اللعبة. العبوا على شاشة وحدة، أو كل واحد من جواله. ما يحتاج تسجيل ولا تحميل.</p>
             <div class="actions">
-              <button class="btn btn-gold" type="button" id="openOnline">العب من الجوالات</button>
+              <button class="btn btn-gold mag" type="button" id="openOnline">العب من الجوالات</button>
               <a class="btn btn-ghost" href="#teams">العب على شاشة وحدة</a>
             </div>
             <div class="hero-facts">
-              <div><b class="num">8</b><span>ألعاب جاهزة</span></div>
-              <div><b class="num">40</b><span>قسم</span></div>
-              <div><b class="num">+1000</b><span>سؤال وموضوع</span></div>
+              <div><b class="num count" data-to="9">9</b><span>ألعاب</span></div>
+              <div><b class="num count" data-to="7">7</b><span>تحديات سريعة</span></div>
+              <div><b class="num count" data-to="50">50</b><span>قسم</span></div>
+              <div><b class="num count" data-to="2000" data-plus="1">+2000</b><span>سؤال</span></div>
             </div>
           </div>
         </div>
-        <div class="hero-art" aria-hidden="true"><div class="hexgrid" id="heroHex"></div></div>
       </div>
     </section>
+
+    <div class="sadu" aria-hidden="true"></div>
 
     <section class="band" id="teams">
       <div class="wrap">
@@ -525,13 +724,25 @@ footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wr
       </div>
     </section>
 
-    <section class="band" id="games">
+    <div class="sadu" aria-hidden="true"></div>
+    <section class="band table-band" id="games">
+      <div class="wrap">
+        <div class="felt">
+          <div class="band-head">
+            <div><span class="step">الخطوة الثالثة</span><h2>اسحب ورقة اللعبة</h2><p>كل ورقة لعبة. النقاط تنحسب في نفس الورقة، فتقدرون تلعبون أكثر من لعبة في نفس الجلسة.</p></div>
+          </div>
+          <div class="games" id="gamesList"></div>
+        </div>
+      </div>
+    </section>
+    <div class="sadu" aria-hidden="true"></div>
+
+    <section class="band" id="minis">
       <div class="wrap">
         <div class="band-head">
-          <div><span class="step">الخطوة الثالثة</span><h2>الألعاب</h2><p>كل لعبة تحسب النقاط في نفس اللوحة، فتقدرون تلعبون أكثر من لعبة في نفس الجلسة.</p></div>
+          <div><span class="step">بين الجولات</span><h2>تحديات سريعة</h2><p>ألعاب مهارة قصيرة بدون أسئلة. كل فريق يلعب دوره، والأفضل ياخذ 200 نقطة.</p></div>
         </div>
-        <div class="games" id="gamesList"></div>
-        <div class="soon"><span>جاية في المرحلة الثانية:</span><span class="tag">جوابك جوابهم</span><span class="tag">برا السالفة</span><span class="tag">من أنا</span><span class="tag">قرّب الرقم</span><span class="tag">السلسلة</span><span class="tag">كذّاب الجلسة</span></div>
+        <div class="mini-grid" id="miniList"></div>
       </div>
     </section>
   </main>
@@ -581,14 +792,26 @@ window.addEventListener("error", function (e) {
   b.textContent = "صار خطأ، صوّره وارسله: " + e.message + " (" + String(e.filename || "").split("/").pop() + ":" + e.lineno + ")";
 });
 </script>
-<script src="data.js?v=5"></script>
-<script src="choices.js?v=5"></script>
-<script src="extra.js?v=5"></script>
-<script src="bank1.js?v=5"></script>
-<script src="bank2.js?v=5"></script>
-<script src="bank3.js?v=5"></script>
-<script src="bank4.js?v=5"></script>
-<script src="app.js?v=5"></script>
-<script src="online.js?v=5"></script>
+<script src="data.js?v=6"></script>
+<script src="choices.js?v=6"></script>
+<script src="extra.js?v=6"></script>
+<script src="q1.js?v=6"></script>
+<script src="q2.js?v=6"></script>
+<script src="q3.js?v=6"></script>
+<script src="q4.js?v=6"></script>
+<script src="q5.js?v=6"></script>
+<script src="q6.js?v=6"></script>
+<script src="q7.js?v=6"></script>
+<script src="q8.js?v=6"></script>
+<script src="q9.js?v=6"></script>
+<script src="q10.js?v=6"></script>
+<script src="app.js?v=7"></script>
+<script src="minigames.js?v=6"></script>
+<script src="online.js?v=7"></script>
+<!-- motion layer: loads last so the games work even if these CDNs are slow -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
+<script src="fx.js?v=7"></script>
 </body>
 </html>
