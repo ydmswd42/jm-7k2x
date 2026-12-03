@@ -35,14 +35,15 @@
   })();
 
   /* ---------- smooth scroll ---------- */
+  // Only on a mouse/trackpad: phones already scroll smoothly, and Lenis would swallow
+  // touch scrolling inside the game windows. Those windows scroll on their own, so Lenis ignores them.
   let lenis = null;
-  if (!RM && G && typeof window.Lenis !== "undefined") {
+  ["stage", "online", "modal"].forEach((id) => { const el = document.getElementById(id); if (el) el.setAttribute("data-lenis-prevent", ""); });
+  if (!RM && G && typeof window.Lenis !== "undefined" && matchMedia("(pointer: fine)").matches) {
     try {
-      lenis = new Lenis({ duration: 1.1, smoothWheel: true });
+      lenis = new Lenis({ duration: 1.1, smoothWheel: true, prevent: (node) => !!(node.closest && node.closest("#stage, #online, #modal")) });
       if (ST) lenis.on("scroll", ScrollTrigger.update);
       gsap.ticker.add((t) => lenis.raf(t * 1000)); gsap.ticker.lagSmoothing(0);
-      // pause while a game screen or the phones overlay is open (they scroll on their own)
-      new MutationObserver(() => (overlayOpen() ? lenis.stop() : lenis.start())).observe(document.body, { attributes: true, attributeFilter: ["style"] });
       document.addEventListener("click", (e) => {
         const a = e.target.closest && e.target.closest('a[href^="#"]');
         if (!a || a.getAttribute("href").length < 2 || overlayOpen()) return;

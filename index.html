@@ -650,6 +650,18 @@ h1, h2, h3 { font-weight: 700; }
 /* online lobby room code: cards on felt */
 .room-code i { background: var(--card); color: #7a1f1a; border-color: var(--card-edge); box-shadow: 0 6px 0 -1px #00000055; }
 
+/* الخلطة */
+.mix-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+.mix-head b { font-family: var(--display); font-weight: 800; font-size: 1.25rem; color: var(--gold); }
+.mix-track { display: flex; gap: 6px; flex-wrap: wrap; }
+.mix-step { width: 34px; height: 46px; border-radius: 7px; display: grid; place-items: center; font-family: var(--display); font-weight: 800; background: var(--card); color: var(--card-ink); border: 2px solid var(--card-edge); opacity: .55; transition: transform .3s var(--ease), opacity .3s; }
+.mix-step.m { background: #7a1f1a; color: var(--gold); border-color: #a33a2e; }
+.mix-step.done { opacity: .3; }
+.mix-step.cur { opacity: 1; transform: translateY(-6px); box-shadow: 0 0 0 3px var(--gold); }
+.mix-panel { max-width: 780px; margin-inline: auto; }
+.mix-cta { flex: none; }
+@media (max-width: 560px) { .mix-cta { width: 100%; } .mix-step { width: 28px; height: 38px; } }
+
 /* click spark layer */
 #spark { position: fixed; inset: 0; z-index: 120; pointer-events: none; }
 
@@ -730,6 +742,7 @@ h1, h2, h3 { font-weight: 700; }
         <div class="felt">
           <div class="band-head">
             <div><span class="step">الخطوة الثالثة</span><h2>اسحب ورقة اللعبة</h2><p>كل ورقة لعبة. النقاط تنحسب في نفس الورقة، فتقدرون تلعبون أكثر من لعبة في نفس الجلسة.</p></div>
+            <button class="btn btn-gold mix-cta" type="button" id="startMix"><span aria-hidden="true">⚡</span> ابدأ الخلطة: أسئلة وتحديات</button>
           </div>
           <div class="games" id="gamesList"></div>
         </div>
@@ -805,13 +818,13 @@ window.addEventListener("error", function (e) {
 <script src="q8.js?v=6"></script>
 <script src="q9.js?v=6"></script>
 <script src="q10.js?v=6"></script>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 <script src="minigames.js?v=6"></script>
-<script src="online.js?v=7"></script>
+<script src="online.js?v=8"></script>
 <!-- motion layer: loads last so the games work even if these CDNs are slow -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js"></script>
-<script src="fx.js?v=7"></script>
+<script src="fx.js?v=8"></script>
 </body>
 </html>

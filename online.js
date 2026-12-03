@@ -1010,9 +1010,8 @@
   };
 
   /* ---------- تحديات سريعة: الكل يلعب بنفس الوقت من جواله، وأفضل نتيجة في الفريق تنحسب ---------- */
-  MAKERS.mini = function () {
-    const g = { id: "mini", stage: "pick", ch: null, seed: 0, round: 0, names: {}, team: {}, scores: {}, labels: {}, rows: null, endsAt: null, turnTeam: null };
-    R.game = g;
+  // shared challenge engine: used by "تحديات سريعة" and by the challenge rounds of "الخلطة"
+  function miniEngine(g) {
     let parts = [];
     function begin(id) {
       const M = window.MINI;
@@ -1042,17 +1041,79 @@
       g.rows = rows; g.stage = "round"; g.endsAt = null;
       broadcast();
     }
+    function score(p, a) {
+      if (g.stage === "play" && parts.includes(p) && !(p in g.scores) && typeof a.s === "number" && isFinite(a.s)) {
+        g.scores[p] = a.s; g.labels[p] = String(a.label || "").slice(0, 24);
+        if (parts.every((x) => x in g.scores || !R.players[x].on)) close(); else broadcast();
+      }
+    }
+    return { begin, score };
+  }
+
+  MAKERS.mini = function () {
+    const g = { id: "mini", stage: "pick", ch: null, seed: 0, round: 0, names: {}, team: {}, scores: {}, labels: {}, rows: null, endsAt: null, turnTeam: null };
+    R.game = g;
+    const m = miniEngine(g);
     return {
       act(p, a) {
         const owner = p === R.owner;
-        if (a.k === "mpick" && owner && (g.stage === "pick" || g.stage === "round") && typeof a.id === "string") begin(a.id);
+        if (a.k === "mpick" && owner && (g.stage === "pick" || g.stage === "round") && typeof a.id === "string") m.begin(a.id);
         else if (a.k === "mback" && owner && g.stage === "round") { g.stage = "pick"; broadcast(); }
-        else if (a.k === "mscore" && g.stage === "play" && parts.includes(p) && !(p in g.scores) && typeof a.s === "number" && isFinite(a.s)) {
-          g.scores[p] = a.s; g.labels[p] = String(a.label || "").slice(0, 24);
-          if (parts.every((x) => x in g.scores || !R.players[x].on)) close(); else broadcast();
-        }
+        else if (a.k === "mscore") m.score(p, a);
       }
     };
+  };
+
+  /* الخلطة: جولتين أسئلة ثم تحدي سريع. في جولة السؤال أول فريق يجاوب صح ياخذ النقاط */
+  MAKERS.mix = function () {
+    const g = { id: "mix", mix: true, r: 0, kind: "intro", cur: null, stage: null, ch: null, seed: 0, round: 0, names: {}, team: {}, scores: {}, labels: {}, rows: null, endsAt: null, turnTeam: null };
+    R.game = g;
+    const m = miniEngine(g);
+    const lvl = () => J.mixLvl(g.r);
+    function resolve(team) { if (team != null) addScore(team, J.MIX_PTS[lvl()]); g.kind = "qdone"; broadcast(); }
+    function startRound() {
+      clearTimers();
+      if (J.MIX_PLAN[g.r] === "q") {
+        const q = J.drawMC(R.cats, lvl());
+        g.cur = {}; askMC(g, q, 25, null); g.cur.cat = J.catName(q.cat); g.cur.pts = J.MIX_PTS[lvl()];
+        g.kind = "q"; g.stage = null; later(25000, timeoutMC(g, resolve)); broadcast();
+      } else { g.kind = "m"; g.cur = null; m.begin("random"); }
+    }
+    return {
+      strip: stripMC,
+      act(p, a) {
+        const owner = p === R.owner;
+        if (a.k === "mixgo" && owner && (g.kind === "intro" || g.kind === "qdone" || (g.kind === "m" && g.stage === "round"))) {
+          if (g.kind !== "intro") g.r++;
+          if (g.r >= J.MIX_PLAN.length) return finish();
+          startRound();
+        } else if (a.k === "answer" && g.kind === "q") answerMC(g, p, a.i, resolve);
+        else if (a.k === "mscore" && g.kind === "m") m.score(p, a);
+      }
+    };
+  };
+
+  VIEWS.mix = function (b, g) {
+    const isQ = J.MIX_PLAN[g.r] === "q";
+    const head = h("div", { class: "mix-head" },
+      h("div", {}, h("b", {}, "الجولة " + (g.r + 1) + " من " + J.MIX_PLAN.length),
+        h("span", { class: "muted" }, isQ ? " · سؤال للكل بـ" + J.MIX_PTS[J.mixLvl(g.r)] + " نقطة" : " · تحدي سريع، الفايز ياخذ 200")),
+      J.mixTrack(g.r));
+    b.append(head);
+    if (g.kind === "m") return VIEWS.mini(b, g);
+    const wrap = h("div", { style: "max-width:780px;margin-inline:auto;display:grid;gap:16px" });
+    if (g.kind === "intro") {
+      wrap.append(h("div", { class: "panel", style: "text-align:center;align-items:center" },
+        h("p", { class: "big-msg", style: "margin:0" }, "الخلطة"),
+        h("p", { class: "muted" }, "9 جولات: جولتين أسئلة ثم تحدي سريع. في جولة السؤال أول فريق يجاوب صح ياخذ النقاط، والأسئلة تصعب كل ما تقدمتوا."),
+        isOwner() ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "mixgo" }) }, "ابدأ الجولة الأولى") : h("p", { class: "muted" }, "استنوا صاحب الغرفة يبدأ.")));
+    } else if (g.cur) {
+      wrap.append(qPanel(g.cur, (g.cur.cat || "") + " · " + g.cur.pts));
+      if (g.kind === "qdone") wrap.append(isOwner()
+        ? h("button", { class: "btn btn-gold", type: "button", style: "justify-self:start", onclick: () => send({ k: "mixgo" }) }, g.r + 1 >= J.MIX_PLAN.length ? "شوف النتيجة" : "الجولة الجاية")
+        : h("p", { class: "muted" }, "صاحب الغرفة يبدأ الجولة الجاية."));
+    }
+    b.append(wrap, ownerBar());
   };
 
   let miniRun = { key: null, el: null, run: null, sent: null };
@@ -1109,6 +1170,7 @@
         h("p", { class: "muted" }, d.name + " · " + d.unit + " · الفايز ياخذ 200"),
         h("div", { class: "mini-rows" }, rows.map((r, k) => h("div", { class: "mini-row" + (r.win ? " win" : ""), style: `--c:${tc(r.t)}` },
           h("span", { class: "rk" }, r.win ? "👑" : k + 1), h("span", { class: "nm" }, tName(r.t), h("span", { class: "by" }, "أفضل نتيجة: " + r.by)), h("span", { class: "sc" }, r.label)))),
+        isOwner() && g.mix ? h("button", { class: "btn btn-gold", type: "button", style: "justify-self:start", onclick: () => send({ k: "mixgo" }) }, g.r + 1 >= J.MIX_PLAN.length ? "شوف النتيجة" : "الجولة الجاية") :
         isOwner() ? h("div", { class: "q-row" },
           h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "mback" }) }, "تحدي ثاني"),
           h("button", { class: "btn btn-soft", type: "button", onclick: () => send({ k: "mpick", id: g.ch }) }, "نفس التحدي"),

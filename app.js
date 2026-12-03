@@ -260,6 +260,8 @@
 
   ART.mini = () => `<svg viewBox="0 0 320 150" aria-hidden="true"><rect x="40" y="30" width="80" height="90" rx="14" class="f-raised"/><circle cx="80" cy="75" r="24" class="f-coral"/><circle cx="80" cy="75" r="10" class="f-gold"/><rect x="132" y="30" width="80" height="90" rx="14" class="f-raised"/><rect x="146" y="44" width="23" height="23" rx="5" class="f-teal"/><rect x="175" y="44" width="23" height="23" rx="5" class="f-sky"/><rect x="146" y="73" width="23" height="23" rx="5" class="f-gold"/><rect x="175" y="73" width="23" height="23" rx="5" class="f-coral"/><rect x="224" y="30" width="56" height="90" rx="14" class="f-raised"/><path d="M256 46l-14 22h11l-3 20 15-25h-11z" class="f-gold"/></svg>`;
 
+  ART.mix = () => `<svg viewBox="0 0 320 150" aria-hidden="true"><g transform="rotate(-8 120 80)"><rect x="70" y="30" width="96" height="120" rx="12" class="f-text"/><text x="118" y="104" text-anchor="middle" class="f-bg svg-t" font-size="58">؟</text></g><g transform="rotate(8 200 80)"><rect x="152" y="24" width="96" height="120" rx="12" class="f-gold"/><path d="M206 44l-26 42h20l-6 38 28-48h-20z" class="f-bg"/></g></svg>`;
+
   /* ---------- scores ---------- */
   function addScore(i, n) { if (!S.teams[i]) return; S.teams[i].score += n; save(); renderScores(); }
   function scoreChip(i, interactive) {
@@ -436,6 +438,7 @@
     { id: "ladder", name: "السلّم", c: "var(--teal)", desc: "كل جواب صح يطلعك درجة ويضاعف نقاطك. تكمل ولا تحفظ؟ الغلط يطيّحك.", tags: ["2-4 فرق"], fresh: true, start: startLadder },
     { id: "survive", name: "البقاء", c: "var(--coral)", desc: "الأسئلة تصعب والوقت يقل. اللي يغلط يطلع، وآخر فريق يظل فيه لاعب يفوز.", tags: ["2-4 فرق", "إقصاء"], fresh: true, start: startSurvive },
     { id: "pyramid", name: "الهرم", c: "var(--sky)", desc: "7 مراحل ووقت واحد للكل. اللي يوصل القمة لحاله يفوز، وإذا وصل أكثر من فريق: مواجهة معادلة.", tags: ["2-4 فرق", "سباق"], fresh: true, start: startPyramid },
+    { id: "mix", name: "الخلطة", c: "var(--gold)", desc: "أسئلة وتحديات بالتناوب: جولتين أسئلة ثم تحدي سريع، تسع جولات، والأسئلة تصعب كل ما تقدمتوا.", tags: ["2-4 فرق", "أسئلة + تحديات"], fresh: true, start: startMix },
     { id: "mini", name: "تحديات سريعة", c: "var(--teal)", desc: "7 ألعاب مهارة بدون أسئلة: ردة الفعل، الذاكرة، الضغط السريع وغيرها. أفضل فريق ياخذ الجولة.", tags: ["2-4 فرق", "مهارة"], fresh: true, start: () => startMini(null) }
   ];
   function renderMinis() {
@@ -503,6 +506,7 @@
     S.turn = null; G = {}; renderScores();
   }
   $("#exitGame").onclick = exitGame;
+  if ($("#startMix")) $("#startMix").onclick = () => openGame(GAMES.find((g) => g.id === "mix"));
   $("#endGame").onclick = () => showResults();
   const turnPill = (i, label) => h("span", { class: "turn-pill", style: `--c:${tc(i)}` }, h("i", { "aria-hidden": "true" }), (label || "الدور على ") + S.teams[i].name);
   function setTurn(i) { S.turn = i; renderScores(); }
@@ -1075,6 +1079,90 @@
     render();
   }
 
+  /* ---------- الخلطة (شاشة وحدة): جولتين أسئلة ثم تحدي سريع، 9 جولات ---------- */
+  const MIX_PLAN = ["q", "q", "m", "q", "q", "m", "q", "q", "m"];
+  const MIX_PTS = { 1: 100, 2: 200, 3: 300 };
+  const mixLvl = (r) => (r < 3 ? 1 : r < 6 ? 2 : 3);
+  const mixTrack = (r) => h("div", { class: "mix-track", "aria-label": "الجولات" }, MIX_PLAN.map((k, i) =>
+    h("span", { class: "mix-step" + (k === "m" ? " m" : "") + (i < r ? " done" : "") + (i === r ? " cur" : "") }, k === "q" ? "؟" : "⚡")));
+  function startMix() {
+    G.noTeams = false; setTurn(null);
+    const ids = selectedIds();
+    const st = { r: 0, phase: "intro", ti: 0, mc: null, picked: null, ch: null, res: [], rows: null, run: null };
+    let timer = null;
+    function render() {
+      if (timer && st.phase !== "q") { timer.stop(); timer = null; }
+      if (st.run && st.phase !== "mplay") { st.run.stop(); st.run = null; }
+      const b = body(); b.innerHTML = "";
+      const kind = MIX_PLAN[st.r], lvl = mixLvl(st.r);
+      b.append(h("div", { class: "mix-head" },
+        h("div", {}, h("b", {}, "الجولة " + (st.r + 1) + " من " + MIX_PLAN.length),
+          h("span", { class: "muted" }, kind === "q" ? " · سؤال لكل فريق بـ" + MIX_PTS[lvl] + " نقطة" : " · تحدي سريع، الفايز ياخذ 200")),
+        mixTrack(st.r)));
+      const panel = h("div", { class: "panel mix-panel" });
+      b.append(panel);
+      if (st.phase === "intro") {
+        setTurn(null);
+        panel.append(h("h3", { class: "big-msg", style: "margin:0" }, kind === "q" ? "جولة أسئلة" : "جولة تحدي"),
+          h("p", { class: "muted" }, kind === "q" ? "كل فريق ياخذ سؤال بأربع خيارات و20 ثانية. الجواب الصح بـ" + MIX_PTS[lvl] + " نقطة." : "تحدي مهارة عشوائي. كل فريق يلعب دوره، والأفضل ياخذ 200."),
+          h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: () => { st.ti = 0; st.res = []; if (kind === "q") askQ(); else { st.ch = pick(MINI.LIST).id; st.phase = "mturn"; render(); } } }, "ابدأ الجولة"));
+      } else if (st.phase === "q" || st.phase === "qrev") {
+        setTurn(st.ti);
+        if (st.phase === "q") timer = makeTimer(20, { onEnd: () => reveal(null) });
+        panel.append(h("div", { class: "turn-bar", style: "margin:0" }, turnPill(st.ti), timer ? timer.el : h("span", { class: "pts num", style: "color:var(--gold);font-weight:800;font-size:1.5rem" }, MIX_PTS[lvl])),
+          h("div", { class: "q-head" }, h("span", {}, catName(st.mc.cat)), h("span", { class: "pts" }, MIX_PTS[lvl])),
+          h("p", { class: "q-text", style: "margin:6px 0" }, st.mc.q));
+        const box = mcBlock(st.mc, (i) => reveal(i), st.phase !== "q");
+        if (st.phase === "qrev") [...box.children].forEach((el, i) => { if (i === st.mc.ci) el.classList.add("correct"); else if (i === st.picked) el.classList.add("wrong"); });
+        panel.append(box);
+        if (st.phase === "qrev") {
+          const ok = st.picked === st.mc.ci, last = st.ti + 1 >= S.teams.length;
+          panel.append(h("p", { class: "feed " + (ok ? "ok" : "bad") }, ok ? "صح! +" + MIX_PTS[lvl] + " لـ" + S.teams[st.ti].name : (st.picked == null ? "خلص الوقت. " : "غلط. ") + "الإجابة: " + st.mc.a),
+            h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: () => (last ? nextRound() : (st.ti++, askQ())) }, last ? (st.r + 1 >= MIX_PLAN.length ? "شوف النتيجة" : "الجولة الجاية") : "دور " + S.teams[st.ti + 1].name));
+        }
+        if (timer) timer.start();
+      } else if (st.phase === "mturn") {
+        setTurn(st.ti);
+        const d = MINI.get(st.ch);
+        panel.append(h("div", { class: "turn-bar", style: "margin:0" }, turnPill(st.ti), h("span", { class: "muted", style: "font-weight:600" }, (st.ti + 1) + " من " + S.teams.length)),
+          h("div", { class: "g-head", style: `--c:${d.c}` }, h("span", { class: "g-ic", html: MINI.icon(d.id, 22) }), h("h3", { style: "font-size:1.6rem" }, d.name)),
+          h("p", {}, d.rule), h("p", { class: "muted", style: "font-size:.92rem" }, "واحد من " + S.teams[st.ti].name + " يمسك الجهاز. " + d.unit + "."),
+          st.res.length ? h("div", { class: "mini-rows" }, st.res.map((r, i) => h("div", { class: "mini-row", style: `--c:${tc(i)}` }, h("span", { class: "rk" }, "✓"), h("span", { class: "nm" }, S.teams[i].name), h("span", { class: "sc" }, r.label)))) : "",
+          h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: () => { st.phase = "mplay"; render(); } }, "جاهزين، ابدأ"));
+      } else if (st.phase === "mplay") {
+        panel.classList.remove("panel"); panel.style.cssText = "";
+        const box = h("div", { class: "mg-host" }); panel.append(box);
+        st.run = MINI.run(st.ch, box, (Date.now() ^ (st.ti * 7919)) | 0, (s, label) => {
+          st.res[st.ti] = { s, label }; st.run = null;
+          setTimeout(() => { if (st.phase !== "mplay") return; st.ti++; if (st.ti < S.teams.length) { st.phase = "mturn"; render(); } else finishM(); }, 1500);
+        });
+      } else if (st.phase === "mround") {
+        const d = MINI.get(st.ch), ties = st.rows.filter((r) => r.win).length > 1;
+        panel.append(h("h3", { class: "big-msg", style: "margin:0" }, ties ? "تعادل!" : "التحدي لـ" + S.teams[st.rows[0].i].name),
+          h("p", { class: "muted" }, d.name + " · " + d.unit),
+          h("div", { class: "mini-rows" }, st.rows.map((r, k) => h("div", { class: "mini-row" + (r.win ? " win" : ""), style: `--c:${tc(r.i)}` }, h("span", { class: "rk" }, r.win ? "👑" : k + 1), h("span", { class: "nm" }, S.teams[r.i].name), h("span", { class: "sc" }, r.label)))),
+          h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: nextRound }, st.r + 1 >= MIX_PLAN.length ? "شوف النتيجة" : "الجولة الجاية"));
+      }
+      const go = b.querySelector("[data-go]"); if (go) go.focus({ preventScroll: true });
+    }
+    function askQ() { st.mc = drawMC(ids, mixLvl(st.r)); st.picked = null; st.phase = "q"; render(); }
+    function reveal(i) {
+      if (st.phase !== "q") return;
+      st.picked = i; st.phase = "qrev";
+      if (i === st.mc.ci) { addScore(st.ti, MIX_PTS[mixLvl(st.r)]); sfx.good(); } else sfx.bad();
+      render();
+    }
+    function finishM() {
+      const rows = st.res.map((r, i) => ({ i, s: r.s, label: r.label })).sort((a, b) => MINI.cmp(st.ch, b.s, a.s));
+      const top = rows[0].s;
+      rows.forEach((r) => { r.win = r.s === top; if (r.win) addScore(r.i, 200); });
+      st.rows = rows; st.phase = "mround"; sfx.win(); confetti(); render();
+    }
+    function nextRound() { st.r++; if (st.r >= MIX_PLAN.length) { st.phase = "gone"; return showResults(); } st.phase = "intro"; render(); }
+    G.cleanup = () => { if (timer) timer.stop(); if (st.run) st.run.stop(); st.run = null; st.phase = "gone"; };
+    render();
+  }
+
   /* ---------- 7. البقاء (شاشة وحدة) ---------- */
   function startSurvive() {
     G.noTeams = false; setTurn(null);
@@ -1219,5 +1307,5 @@
   renderSound(); heroHex(); renderTeams(); renderCats(); renderGames(); renderScores();
 
   /* shared with online.js */
-  window.J = { h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, renderMinis, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
+  window.J = { h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, renderMinis, MIX_PLAN, MIX_PTS, mixLvl, mixTrack, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
 })();
