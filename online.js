@@ -357,7 +357,7 @@
 
   /* التحدي: the owner picks how many quick challenges and how many category games;
      they are shuffled into one run, each game played in full, and every game's winner takes a point. */
-  const SERIES_GAMES = ["board", "ten", "hex", "bomb", "ladder", "survive", "pyramid"];
+  const SERIES_GAMES = ["board", "ten", "hex", "bomb", "auction", "ladder", "survive", "pyramid"];
   function startSeries(m, q) {
     syncSides(true);
     const players = R.order.filter((p) => R.players[p].on && inGame(R.players[p].team));
@@ -447,6 +447,7 @@
   }
   const matchIn = (list, txt) => { const v = norm(txt); if (!v) return null; return list.find((x) => String(x).split("|").some((al) => { const n = norm(al); return n === v || (v.length >= 3 && n.length >= 3 && (n.includes(v) || v.includes(n))); })) || null; };
   const disp = (x) => String(x || "").split("|")[0];
+  const aucTopics = () => { const src = window.AUC_T || []; const t = shuffle(src.filter((x) => R.cats.includes(x.c))); return t.length >= 3 ? t : shuffle(src); };
   const tenTopics = () => { const t = shuffle(TEN.filter((x) => R.cats.includes(x.c))); return t.length >= 3 ? t : shuffle(TEN); };
 
   /* ---------- game logic (host) ---------- */
@@ -547,7 +548,7 @@
       let hq = null;
       const alive = () => g.order.filter((p) => !g.out[p]);
       const nextAlive = (p) => { const i = g.order.indexOf(p); for (let k = 1; k <= g.order.length; k++) { const q = g.order[(i + k) % g.order.length]; if (!g.out[q]) return q; } return p; };
-      const newQ = () => { hq = J.drawMC(R.cats, g.round < 3 ? 1 : 2) || J.drawMC(R.cats, 1); g.q = { q: hq.q, opts: hq.opts, n: (g.q ? g.q.n : 0) + 1 }; };
+      const newQ = () => { hq = J.drawMC(R.cats, g.round < 3 ? 1 : 2, null, "bomb") || J.drawMC(R.cats, 1, null, "bomb"); g.q = { q: hq.q, opts: hq.opts, n: (g.q ? g.q.n : 0) + 1 }; };
       function explode() {
         const v = g.holder; g.booms[v] = (g.booms[v] || 0) + 1; if (g.elim) g.out[v] = true;
         g.phase = "boom"; g.victim = v; g.q = null; hq = null; g.heat = 0;
@@ -576,7 +577,31 @@
     },
 
 
-    ladder() {
+    auction() {
+      const topics = aucTopics(); let ti = 0;
+      const g = { id: "auction" }; R.game = g;
+      function round() { const t = topics[ti++ % topics.length]; clearTimers(); Object.assign(g, { topic: t.t, list: t.a, bid: 1, leader: null, turnTeam: null, phase: "bid", found: [], endsAt: null, msg: null, last: null }); }
+      function go() { g.phase = "go"; g.endsAt = Date.now() + 60000; later(60000, lose); broadcast(); }
+      function win() { clearTimers(); g.endsAt = null; addScore(g.leader, g.bid * 100); g.msg = { t: `${R.teams[g.leader].name} ثبتوا ${g.bid}! +${g.bid * 100}`, c: g.leader }; g.phase = "done"; broadcast(); }
+      function lose() { if (g.phase !== "go") return; clearTimers(); g.endsAt = null; for (let i = 0; i < R.teamCount; i++) if (i !== g.leader) addScore(i, g.bid * 50); g.msg = { t: `${R.teams[g.leader].name} ما ثبتوا. كل فريق ثاني ياخذ ${g.bid * 50}`, c: "var(--bad)" }; g.phase = "done"; broadcast(); }
+      round();
+      return {
+        strip(s) { s.max = (s.list || []).length; if (s.phase !== "done") delete s.list; },
+        act(p, a) {
+          const t = teamOf(p);
+          if (a.k === "bid" && g.phase === "bid" && inGame(t) && t !== g.leader) {
+            g.bid = Math.min(g.list.length, g.bid + (a.n === 2 ? 2 : 1)); g.leader = g.turnTeam = t;
+            clearTimers(); g.endsAt = Date.now() + 10000; later(10000, go); broadcast();
+          } else if (a.k === "skip" && g.phase === "bid" && g.leader == null) { round(); broadcast(); }
+          else if (a.k === "guess" && g.phase === "go" && t === g.leader) {
+            const m = matchIn(g.list, String(a.text || "").slice(0, 40));
+            if (m && !g.found.includes(m)) { g.found.push(m); g.last = { text: m, ok: true }; if (g.found.length >= g.bid) return win(); }
+            else g.last = { text: String(a.text || "").slice(0, 40), ok: false, dup: !!m };
+            broadcast();
+          } else if (a.k === "next" && g.phase === "done") { round(); broadcast(); }
+        }
+      };
+    },    ladder() {
       const g = { id: "ladder", team: 0, turnTeam: 0, step: 0, phase: "idle", cur: null, msg: null };
       R.game = g;
       const unbanked = () => (g.step > 0 ? STEPS[g.step - 1] : 0);
@@ -593,7 +618,7 @@
         act(p, a) {
           const t = teamOf(p);
           if (a.k === "draw" && t === g.team && (g.phase === "idle" || g.phase === "choice")) {
-            const q = J.drawMC(R.cats, g.step < 2 ? 1 : g.step < 4 ? 2 : 3); g.cur = {};
+            const q = J.drawMC(R.cats, g.step < 2 ? 1 : g.step < 4 ? 2 : 3, null, "ladder"); g.cur = {};
             askMC(g, q, 25, [g.team]); g.phase = "ask"; later(25000, timeoutMC(g, resolve)); broadcast();
           } else if (a.k === "answer" && g.phase === "ask") answerMC(g, p, a.i, resolve);
           else if (a.k === "bank" && t === g.team && g.phase === "choice") { const v = unbanked(); addScore(g.team, v); g.msg = { t: `${R.teams[g.team].name} حفظوا ${v} نقطة.`, c: g.team }; g.phase = "done"; broadcast(); }
@@ -795,7 +820,7 @@
         h("span", { class: "cd-eyebrow" }, "✦ جولات ورا بعض"),
         h("h3", { class: "cd-title" }, "التحدي"),
         h("p", { class: "cd-lead" }, "اختار كم تحدي سريع وكم لعبة أقسام، والموقع يخلطهم في جولات ورا بعض. الفايز في كل لعبة ياخذ نقطة، واللي يفوز بأكثر جولات ياخذ التحدي."),
-        h("div", { class: "cd-counts" }, chalSeg("تحديات سريعة", "m", 7), chalSeg("ألعاب الأقسام", "q", 7)),
+        h("div", { class: "cd-counts" }, chalSeg("تحديات سريعة", "m", 7), chalSeg("ألعاب الأقسام", "q", 8)),
         h("div", { class: "cd-cats" + (chal.q ? "" : " off") },
           h("h4", { class: "cd-sub" }, "أقسام التحدي"),
           h("p", { class: "cd-hint" }, chal.q ? "اختار الأقسام اللي تنسحب منها أسئلة التحدي. نفس الأقسام تنستخدم لو لعبتوا لعبة لحالها تحت." : "الأقسام تشتغل لما تختار لعبة أقسام وحدة على الأقل."),
@@ -977,7 +1002,43 @@
     },
 
 
-    ladder(b, g) {
+    auction(b, g) {
+      const mt = myTeam();
+      b.append(h("p", { class: "muted", style: "font-weight:600" }, "الموضوع"), h("h2", { class: "ten-topic" }, g.topic));
+      if (g.phase === "bid") {
+        const can = mt >= 0 && mt < V.teamCount && mt !== g.leader;
+        b.append(h("div", { class: "auction-layout" },
+          h("div", { class: "panel", style: "align-items:center;text-align:center" },
+            h("span", { class: "muted", style: "font-weight:600" }, "أعلى مزايدة"),
+            h("span", { class: "big-num num" }, g.leader == null ? "—" : g.bid),
+            h("span", { style: "font-weight:700;font-size:1.15rem" }, g.leader == null ? "محد زايد للحين" : tName(g.leader) + " يقولون يقدرون يذكرون " + g.bid),
+            g.leader != null ? h("span", { class: "muted" }, "يرسى بعد ", leftEl(g.left), " ثانية إذا محد زايد") : null,
+            h("span", { class: "muted", style: "font-size:.85rem" }, "الحد الأعلى " + g.max)),
+          h("div", { class: "panel" },
+            can ? h("div", { class: "q-row" },
+              h("button", { class: "btn btn-gold", type: "button", disabled: g.bid >= g.max && g.leader != null || null, onclick: () => send({ k: "bid", n: 1 }) }, "زايد " + Math.min(g.max, g.bid + 1)),
+              h("button", { class: "btn btn-soft", type: "button", disabled: g.bid + 1 >= g.max || null, onclick: () => send({ k: "bid", n: 2 }) }, "+2"))
+              : h("p", { class: "muted" }, mt === g.leader ? "أنتم الأعلى. استنوا لين يرسى." : "تتفرج على المزايدة."),
+            g.leader == null ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => send({ k: "skip" }) }, "موضوع ثاني") : null,
+            h("p", { class: "muted", style: "font-size:.85rem" }, "اللي يرسى عليه عنده دقيقة يكتب العدد. ينجح: العدد × 100. يفشل: كل فريق ثاني ياخذ العدد × 50."))));
+      } else if (g.phase === "go") {
+        const mine = mt === g.leader;
+        b.append(h("div", { class: "auction-layout" },
+          h("div", { class: "panel", style: "align-items:center;text-align:center" }, pill(g.leader, "يكتبون الحين: "),
+            h("span", { class: "big-num num" }, leftEl(g.left)),
+            h("div", { class: "counter" }, h("b", { class: "num" }, g.found.length), h("span", { class: "num" }, "/ " + g.bid))),
+          h("div", { class: "panel" },
+            mine ? guessForm("اكتب إجابة") : h("p", { class: "muted" }, tName(g.leader) + " يكتبون..."),
+            g.last ? h("p", { class: "feed " + (g.last.ok ? "ok" : "bad") }, disp(g.last.text) + (g.last.ok ? " ✓" : g.last.dup ? " (مكررة)" : " ✕")) : null,
+            h("div", { class: "chips" }, g.found.map((f) => h("span", { class: "tag new", style: `--c:${tc(g.leader)}` }, disp(f)))))));
+      } else {
+        b.append(h("div", { class: "panel", style: "max-width:680px" },
+          h("div", { class: "notice", style: `--c:${typeof g.msg.c === "number" ? tc(g.msg.c) : g.msg.c}` }, g.msg.t),
+          g.list ? h("p", { class: "muted" }, "إجابات القائمة: " + g.list.map(disp).join("، ")) : null,
+          h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "next" }) }, "الموضوع التالي")));
+      }
+      b.append(ownerBar());
+    },    ladder(b, g) {
       const mine = myTeam() === g.team, unb = g.step > 0 ? STEPS[g.step - 1] : 0;
       const ladder = h("div", { class: "ladder", style: `--c:${tc(g.team)}` });
       STEPS.forEach((v, i) => ladder.append(h("div", { class: "rung" + (i < g.step ? " passed" : "") + (i === g.step && g.phase !== "fell" ? " cur" : "") }, h("span", {}, "الدرجة " + (i + 1)), h("b", { class: "num" }, v))));
@@ -1138,7 +1199,7 @@
     function startRound() {
       clearTimers();
       if (J.MIX_PLAN[g.r] === "q") {
-        const q = J.drawMC(R.cats, lvl());
+        const q = J.drawMC(R.cats, lvl(), null, "mix");
         g.cur = {}; askMC(g, q, 25, null); g.cur.cat = J.catName(q.cat); g.cur.pts = J.MIX_PTS[lvl()];
         g.kind = "q"; g.stage = null; later(25000, timeoutMC(g, resolve)); broadcast();
       } else { g.kind = "m"; g.cur = null; m.begin("random"); }
