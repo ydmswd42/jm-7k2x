@@ -744,7 +744,7 @@
   let tilesShown = "";
   const chal = { m: 2, q: 3 };
   // رسمة الكثبان نفس الواجهة الأولى، تنحط تحت لوحة التحدي
-  const DUNES = '<svg viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true"><path d="M0 150 Q 220 70 450 130 T 900 100 T 1200 120 V300 H0Z" fill="#241a2c"/><path d="M0 205 Q 270 120 540 195 T 1020 165 T 1200 185 V300 H0Z" fill="#4e3226"/><path d="M0 250 Q 320 185 660 245 T 1200 230 V300 H0Z" fill="#a8683a"/></svg>';
+  const DUNES = '<svg viewBox="0 0 1200 110" preserveAspectRatio="xMidYMax meet" aria-hidden="true" fill="none" stroke-linecap="round"><path d="M0 90 C150 90 200 40 330 50 C460 60 480 100 600 100 C720 100 740 60 870 50 C1000 40 1050 90 1200 90" stroke="#1f5f45" stroke-width="3"/><g fill="#1f5f45"><path d="M330 50 q-10 -30 20 -38 q6 30 -20 38z"/><path d="M870 50 q10 -30 -20 -38 q-6 30 20 38z"/><path d="M600 100 q-24 -18 -6 -42 q20 20 6 42z"/></g><g fill="#a07a2c"><circle cx="200" cy="62" r="6"/><circle cx="1000" cy="62" r="6"/><circle cx="600" cy="50" r="8"/></g></svg>';
   function viewLobby(b) {
     const link = location.origin + location.pathname + "#room-" + V.code;
     const copyBtn = h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => {
@@ -811,7 +811,7 @@
         seg("الجولات", V.bomb.rounds, [[3, "3"], [5, "5"], [10, "10"]], (v) => send({ k: "bombcfg", v: { rounds: v } })),
         seg("اللي تنفجر عنده", V.bomb.elim, [[false, "يكمل"], [true, "يطلع"]], (v) => send({ k: "bombcfg", v: { elim: v } })))));
     const games = h("div", { class: "games" });
-    const SUITS = [["♠", "#2a2016"], ["♥", "#8a6a35"], ["♦", "#8a6a35"], ["♣", "#2a2016"]];
+    const SUITS = [["♠", "#1f3a2c"], ["♥", "#a07a2c"], ["♦", "#a07a2c"], ["♣", "#1f3a2c"]];
     J.GAMES.forEach((g, i) => games.append(h("button", { class: "game-card", type: "button", "data-s": SUITS[i % 4][0], style: `--c:${g.c};--suit:${SUITS[i % 4][1]}`, onclick: () => send({ k: "start", id: g.id }) },
       h("div", { class: "art", html: J.ART[g.id]() }), h("div", { class: "body" }, h("h3", {}, g.name), h("p", {}, "ابدأ اللعبة لكل اللي في الغرفة")))));
     b.append(h("h2", { style: "font-size:1.8rem;margin-bottom:14px" }, "اختر اللعبة"), games);

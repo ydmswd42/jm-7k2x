@@ -11,7 +11,7 @@
 
   /* ---------- sky: stars + Suhail ---------- */
   (() => {
-    const c = $("#sky"); if (!c) return;
+    const c = $("#sky"); if (!c || c.hidden) return;
     const x = c.getContext("2d"); let w, h, stars = [], dpr = Math.min(devicePixelRatio || 1, 2);
     const size = () => {
       w = c.width = innerWidth * dpr; h = c.height = innerHeight * dpr;

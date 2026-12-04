@@ -228,7 +228,7 @@
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const cv = $("#confetti"), c = cv.getContext("2d");
     cv.hidden = false; cv.width = innerWidth; cv.height = innerHeight;
-    const cols = ["#e8b65f", "#f3e2b8", "#b9773f", "#fff6e0", "#8f8470"];
+    const cols = ["#1f5f45", "#a07a2c", "#e3c77a", "#2e7d4f", "#d9cba4"];
     const ps = Array.from({ length: 160 }, () => ({ x: Math.random() * cv.width, y: -20 - Math.random() * cv.height * 0.5, vx: (Math.random() - 0.5) * 3, vy: 2 + Math.random() * 4, r: Math.random() * 6, s: 6 + Math.random() * 6, c: pick(cols), w: Math.random() * 0.2 }));
     const t0 = performance.now();
     (function f(t) {
@@ -311,6 +311,7 @@
   };
   const DICE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="15.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="8.5" cy="15.5" r="1.3" fill="currentColor"/></svg>';
   const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  let pkQuery = "";
   function catPicker(o) {
     const sel = new Set(o.sel), count = o.count || ((id) => (QB[id] || []).length);
     const valid = o.cats.filter((c) => count(c.id));
@@ -339,45 +340,38 @@
       }, 75);
     }
     const randomN = () => roll(new Set(shuffle(valid).slice(0, rndN).map((c) => c.id)));
-    const onePerGroup = () => roll(new Set(GROUPS.map((g) => shuffle(valid.filter((c) => c.g === g.id))[0]).filter(Boolean).map((c) => c.id)));
 
     const tools = o.readonly ? h("span", { class: "pk-ro muted" }, "صاحب الغرفة يختار الأقسام") : h("div", { class: "pk-tools" },
       h("div", { class: "pk-dice" },
         h("button", { class: "btn btn-gold btn-sm pk-roll", type: "button", onclick: (e) => { e.currentTarget.classList.add("spin"); randomN(); } }, h("span", { class: "ic", html: DICE }), "عشوائية"),
         h("div", { class: "pk-n", role: "group", "aria-label": "كم قسم عشوائي" }, [3, 6, 9].map((v) =>
           h("button", { type: "button", "aria-pressed": v === rndN ? "true" : "false", onclick: (e) => { rndN = v; store.set("rndN", v); e.currentTarget.parentNode.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", b === e.currentTarget ? "true" : "false")); } }, v)))),
-      h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: onePerGroup }, "واحد من كل مجموعة"),
       h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => commit(valid.map((c) => c.id)) }, "الكل"),
       h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => commit(o.cats.filter((c) => !sel.has(c.id) && count(c.id)).map((c) => c.id)) }, "اعكس"),
       h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => commit([]) }, "مسح"));
 
-    // groups
-    const groupsEl = h("div", { class: "groups" });
-    [...GROUPS, ...(o.custom ? [{ id: "custom", name: "أقسامك" }] : [])].forEach((g, gi) => {
-      const cats = o.cats.filter((c) => c.g === g.id);
-      if (!cats.length && g.id !== "custom") return;
-      const on = pickedIn(cats).length, allOn = cats.length && on === cats.length;
-      const [col, path] = GROUP_LOOK[g.id] || GROUP_LOOK.custom;
-      const chips = h("div", { class: "chips tiles" });
-      const icon = (id) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(window.CAT_ICON || {})[id] || (window.CAT_ICON || {})._custom || ""}</svg>`;
-      cats.forEach((c) => {
-        const el = h("button", { class: "cat-chip cat-tile", type: "button", "aria-pressed": sel.has(c.id) ? "true" : "false", disabled: o.readonly || !count(c.id),
-          onclick: () => { sel.has(c.id) ? sel.delete(c.id) : sel.add(c.id); sfx.click(); commit(sel); } },
-          h("span", { class: "ti-ic", html: icon(c.id) }), h("span", { class: "ti-nm" }, c.name), h("span", { class: "ck", html: CHECK }));
-        chipEls.set(c.id, el); chips.append(el);
-        if (g.id === "custom" && o.onEdit && !o.readonly) chips.append(h("button", { class: "cat-chip add", type: "button", "aria-label": "عدّل قسم " + c.name, onclick: () => o.onEdit(c.id) }, "تعديل"));
-      });
-      if (g.id === "custom" && o.onEdit && !o.readonly) chips.append(h("button", { class: "cat-chip add", type: "button", onclick: () => o.onEdit(null) }, "+ قسم جديد"));
-      groupsEl.append(h("div", { class: "group" + (on ? " has" : ""), style: `--c:${col};--d:${gi * 40}ms` },
-        h("div", { class: "g-head" },
-          h("span", { class: "g-ic", html: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${path}</svg>` }),
-          h("h3", {}, g.name),
-          h("span", { class: "g-n num" }, on + " من " + cats.length),
-          cats.length && !o.readonly ? h("button", { class: "g-all", type: "button", onclick: () => { cats.forEach((c) => allOn ? sel.delete(c.id) : count(c.id) && sel.add(c.id)); commit(sel); } }, allOn ? "إلغاء" : "الكل") : null),
-        h("div", { class: "g-bar" }, h("i", { style: `width:${cats.length ? (on / cats.length) * 100 : 0}%` })),
-        chips));
+    // كل الأقسام في شبكة وحدة بدون مجموعات، مع بحث
+    const icon = (id) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(window.CAT_ICON || {})[id] || (window.CAT_ICON || {})._custom || ""}</svg>`;
+    const grid = h("div", { class: "chips tiles flat" });
+    const empty = h("p", { class: "muted pk-empty", hidden: true }, "ما فيه قسم بهذا الاسم.");
+    const all = [...o.cats.filter((c) => c.g !== "custom"), ...(o.custom ? o.cats.filter((c) => c.g === "custom") : [])];
+    all.forEach((c) => {
+      const el = h("button", { class: "cat-chip cat-tile", type: "button", "data-name": norm(c.name), "aria-pressed": sel.has(c.id) ? "true" : "false", disabled: o.readonly || !count(c.id),
+        onclick: () => { sel.has(c.id) ? sel.delete(c.id) : sel.add(c.id); sfx.click(); commit(sel); } },
+        h("span", { class: "ti-ic", html: icon(c.id) }), h("span", { class: "ti-nm" }, c.name), h("span", { class: "ck", html: CHECK }));
+      chipEls.set(c.id, el); grid.append(el);
+      if (c.g === "custom" && o.onEdit && !o.readonly) grid.append(h("button", { class: "cat-chip add", type: "button", "data-name": norm(c.name), "aria-label": "عدّل قسم " + c.name, onclick: () => o.onEdit(c.id) }, "تعديل " + c.name));
     });
-    return h("div", { class: "picker" + (o.readonly ? " ro" : "") }, h("div", { class: "pk-bar" }, meter, tools), groupsEl);
+    if (o.custom && o.onEdit && !o.readonly) grid.append(h("button", { class: "cat-chip add", type: "button", "data-keep": "1", onclick: () => o.onEdit(null) }, "+ قسم من عندك"));
+    const filter = (q) => {
+      const v = norm(q); let shown = 0;
+      grid.querySelectorAll("button").forEach((b) => { const ok = !v || b.dataset.keep || (b.dataset.name || "").includes(v); b.hidden = !ok; if (ok && !b.dataset.keep) shown++; });
+      empty.hidden = shown > 0;
+    };
+    const search = h("input", { class: "input pk-search", type: "search", id: "cat-search-" + (o.readonly ? "ro" : "rw"), placeholder: "ابحث عن قسم: كورة، أفلام، شعر…", "aria-label": "ابحث عن قسم", value: pkQuery,
+      oninput: (e) => { pkQuery = e.target.value; filter(pkQuery); } });
+    filter(pkQuery);
+    return h("div", { class: "picker" + (o.readonly ? " ro" : "") }, h("div", { class: "pk-bar" }, meter, tools), h("div", { class: "pk-find" }, search), grid, empty);
   }
 
   function renderCats() {
@@ -452,7 +446,7 @@
   }
   function renderGames() {
     const box = $("#gamesList"); box.innerHTML = "";
-    const SUITS = [["♠", "#2a2016"], ["♥", "#8a6a35"], ["♦", "#8a6a35"], ["♣", "#2a2016"]];
+    const SUITS = [["♠", "#1f3a2c"], ["♥", "#a07a2c"], ["♦", "#a07a2c"], ["♣", "#1f3a2c"]];
     GAMES.forEach((g, i) => box.append(h("button", { class: "game-card", type: "button", "data-s": SUITS[i % 4][0], style: `--c:${g.c};--suit:${SUITS[i % 4][1]}`, onclick: () => openGame(g) },
       h("div", { class: "art", html: ART[g.id]() }),
       h("div", { class: "body" }, h("h3", {}, g.name), h("p", {}, g.desc),
@@ -1014,6 +1008,137 @@
     render();
   }
 
+  /* ---------- تحديات الشاشة الوحدة: 7 ألعاب يلعبها الكل على نفس الشاشة ---------- */
+  const SC_ICON = {"emoji":"<path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\"/><path d=\"M9 10l.01 0\"/><path d=\"M15 10l.01 0\"/><path d=\"M9.5 15a3.5 3.5 0 0 0 5 0\"/>","proverb":"<path d=\"M10 11h-4a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h3a1 1 0 0 1 1 1v6c0 2.667 -1.333 4.333 -4 5\"/><path d=\"M19 11h-4a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h3a1 1 0 0 1 1 1v6c0 2.667 -1.333 4.333 -4 5\"/>","anagram":"<path d=\"M3 16v-6a2 2 0 1 1 4 0v6\"/><path d=\"M3 13h4\"/><path d=\"M10 8v6a2 2 0 1 0 4 0v-1a2 2 0 1 0 -4 0v1\"/><path d=\"M20.732 12a2 2 0 0 0 -3.732 1v1a2 2 0 0 0 3.726 1.01\"/>","closest":"<path d=\"M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\"/><path d=\"M7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0\"/><path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\"/>","tf":"<path d=\"M7 12l5 5l10 -10\"/><path d=\"M2 12l5 5m5 -5l5 -5\"/>","chrono":"<path d=\"M6.5 7h11\"/><path d=\"M6.5 17h11\"/><path d=\"M6 20v-2a6 6 0 1 1 12 0v2a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1\"/><path d=\"M6 4v2a6 6 0 1 0 12 0v-2a1 1 0 0 0 -1 -1h-10a1 1 0 0 0 -1 1\"/>","memory":"<path d=\"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001\"/><path d=\"M15 4h1a1 1 0 0 1 1 1v3.5\"/><path d=\"M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374\"/>"};
+  const scIcon = (id, s) => `<svg viewBox="0 0 24 24" width="${s || 24}" height="${s || 24}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SC_ICON[id] || ""}</svg>`;
+  const SC_DEF = { id: "screen", name: "تحديات الشاشة", c: "var(--gold)" };
+  function screenCard(m, onclick) {
+    return h("button", { class: "mini-card sc-card", type: "button", onclick },
+      h("span", { class: "mi", html: scIcon(m.id, 24) }), h("span", { class: "tag" }, m.unit), h("h3", {}, m.name), h("p", {}, m.rule));
+  }
+  function renderScreens() {
+    const box = $("#screenList"); if (!box || !window.SCRN) return;
+    box.innerHTML = "";
+    SCRN.LIST.forEach((m) => box.append(screenCard(m, () => openGame(Object.assign({}, SC_DEF, { start: () => startScreen(m.id) })))));
+    box.append(h("button", { class: "mini-card rand", type: "button", onclick: () => openGame(Object.assign({}, SC_DEF, { start: () => startScreen(null) })) },
+      h("span", { class: "mi", html: DICE }), h("h3", {}, "اختاروا بأنفسكم"), h("p", {}, "افتحوا القائمة واختاروا التحدي، أو خلوها على الحظ.")));
+  }
+  function startScreen(preset) {
+    G.noTeams = false; setTurn(null);
+    const D = window.SCRN, ROUNDS = { emoji: 6, proverb: 6, anagram: 6, closest: 5, tf: 8, chrono: 4 }, PTS = 200;
+    const st = { phase: "pick", id: null, r: 0, items: [], shown: false, cur: null };
+    const def = () => D.LIST.find((x) => x.id === st.id);
+    const scramble = (w) => { let s = w, k = 0; while (s === w && k++ < 30) s = shuffle([...w]).join(""); return [...s].join(" "); };
+    const yr = (y) => (y < 0 ? -y + " ق.م" : String(y));
+    const fmt = (n) => Number(n).toLocaleString("en-US");
+    function begin(id) {
+      st.id = id === "random" ? pick(D.LIST.filter((x) => x.id !== st.id)).id : id;
+      st.r = 0; st.shown = false;
+      if (st.id === "memory") { st.cards = shuffle([...D.memory, ...D.memory]).map((e) => ({ e, open: false, by: null })); st.turn = 0; st.flip = []; st.lock = false; st.phase = "memory"; }
+      else { st.items = shuffle(D[st.id]).slice(0, ROUNDS[st.id]); st.phase = "round"; prep(); }
+      sfx.click(); render();
+    }
+    function prep() { const it = st.items[st.r]; st.shown = false; st.cur = st.id === "chrono" ? shuffle(it) : st.id === "anagram" ? scramble(it[0]) : null; }
+    function next() { st.r++; if (st.r >= st.items.length) { showResults(); return; } prep(); render(); }
+    function head(extra) {
+      const d = def();
+      return h("div", { class: "sc-head" }, h("span", { class: "g-ic", html: scIcon(d.id, 20) }), h("h3", {}, d.name), h("span", { class: "muted num" }, extra));
+    }
+    function roundView(b) {
+      const it = st.items[st.r], d = st.id;
+      const timer = makeTimer(d === "closest" || d === "chrono" ? 45 : 30);
+      const box = h("div", { class: "panel sc-panel" }, head("الجولة " + (st.r + 1) + " من " + st.items.length));
+      let prompt;
+      if (d === "emoji") prompt = h("p", { class: "sc-emoji", "aria-label": "إيموجي" }, it[0]);
+      else if (d === "proverb") prompt = h("p", { class: "q-text sc-big" }, it[0]);
+      else if (d === "anagram") prompt = h("div", {}, h("p", { class: "sc-letters", dir: "rtl" }, st.cur), h("p", { class: "muted", style: "text-align:center;font-weight:600" }, "تلميح: " + it[1]));
+      else if (d === "tf") prompt = h("p", { class: "q-text sc-big" }, it[0]);
+      else if (d === "closest") prompt = h("p", { class: "q-text sc-big" }, it[0]);
+      else if (d === "chrono") prompt = h("div", {}, h("p", { class: "muted", style: "font-weight:600;margin:0 0 10px" }, "رتّبوها من الأقدم للأحدث:"), h("ol", { class: "sc-chrono" }, st.cur.map((e, i) => h("li", {}, h("b", {}, ["أ", "ب", "ج", "د"][i]), e[0]))));
+      box.append(prompt);
+      const inputs = [];
+      if (d === "closest") {
+        const grid = h("div", { class: "sc-guess" });
+        S.teams.forEach((t, i) => { const inp = h("input", { class: "input num", id: "guess-" + i, type: "number", inputmode: "numeric", placeholder: "تخمين " + t.name, "aria-label": "تخمين " + t.name }); inputs.push(inp); grid.append(h("label", { style: `--c:${tc(i)}` }, h("span", {}, t.name), inp)); });
+        box.append(grid);
+      }
+      const ans = h("div"), actions = h("div", { class: "q-row", style: "margin-top:16px" });
+      const reveal = h("button", { class: "btn btn-gold", type: "button" }, d === "closest" ? "اكشف الجواب واحسب الأقرب" : "اكشف الجواب");
+      reveal.onclick = () => {
+        timer.stop(); st.shown = true; actions.innerHTML = "";
+        if (d === "chrono") {
+          const ord = [...it].sort((a, b) => a[1] - b[1]);
+          ans.append(h("div", { class: "q-answer" }, h("small", {}, "الترتيب الصح"), h("ol", { class: "sc-chrono done" }, ord.map((e) => h("li", {}, h("b", { class: "num" }, yr(e[1])), e[0])))));
+        } else if (d === "closest") {
+          const real = it[1];
+          const res = inputs.map((inp, i) => { const v = parseFloat(latin(inp.value)); return { i, v, diff: isNaN(v) ? Infinity : Math.abs(v - real) }; });
+          const best = Math.min(...res.map((r) => r.diff));
+          ans.append(h("div", { class: "q-answer" }, h("small", {}, "الجواب"), h("span", { class: "num" }, fmt(real))),
+            h("div", { class: "mini-rows" }, res.slice().sort((a, b) => a.diff - b.diff).map((r) => h("div", { class: "mini-row" + (r.diff === best && best < Infinity ? " win" : ""), style: `--c:${tc(r.i)}` },
+              h("span", { class: "rk" }, r.diff === best && best < Infinity ? "👑" : "·"), h("span", { class: "nm" }, S.teams[r.i].name), h("span", { class: "sc num" }, isNaN(r.v) ? "ما كتب" : fmt(r.v) + " (فرق " + fmt(r.diff) + ")")))));
+          if (best < Infinity) { res.filter((r) => r.diff === best).forEach((r) => addScore(r.i, PTS)); sfx.good(); } else sfx.bad();
+          actions.append(h("button", { class: "btn btn-gold", type: "button", "data-focus": true, onclick: next }, st.r + 1 >= st.items.length ? "النتيجة" : "الجولة الجاية"));
+        } else {
+          const a = d === "tf" ? (it[1] ? "صح ✓" : "خطأ ✗") : d === "anagram" ? it[0] : it[1];
+          ans.append(h("div", { class: "q-answer" }, h("small", {}, "الجواب"), a));
+        }
+        if (d !== "closest") {
+          const aw = h("div", { class: "award" });
+          S.teams.forEach((t, i) => aw.append(h("button", { class: "btn", type: "button", style: `--c:${tc(i)}`, onclick: () => { sfx.good(); addScore(i, PTS); next(); } }, t.name + " جاب الجواب")));
+          aw.append(h("button", { class: "btn btn-ghost", type: "button", onclick: () => { sfx.bad(); next(); } }, "ولا أحد"));
+          actions.append(aw);
+        }
+        const f = actions.querySelector("button"); if (f) f.focus({ preventScroll: true });
+      };
+      actions.append(reveal);
+      box.append(h("div", { class: "q-row split", style: "margin-top:14px" }, timer.el, h("span", { class: "pts num" }, PTS + " نقطة")), ans, actions);
+      b.append(box);
+      timer.start();
+    }
+    function memoryView(b) {
+      setTurn(st.turn);
+      const left = st.cards.filter((c) => c.by == null).length / 2;
+      const box = h("div", { class: "panel sc-panel" }, head("باقي " + left + " أزواج"),
+        h("div", { class: "turn-bar", style: "margin:0" }, turnPill(st.turn), h("span", { class: "muted", style: "font-weight:600" }, "كل زوج = 100 نقطة، واللي يطابق يكمل")));
+      const grid = h("div", { class: "mem-grid" });
+      st.cards.forEach((c, k) => grid.append(h("button", {
+        class: "mem-card" + (c.open || c.by != null ? " up" : "") + (c.by != null ? " got" : ""), type: "button",
+        style: c.by != null ? `--c:${tc(c.by)}` : null, disabled: c.by != null || null,
+        "aria-label": c.open || c.by != null ? c.e : "كرت مقلوب " + (k + 1),
+        onclick: () => flip(k) }, h("span", {}, c.open || c.by != null ? c.e : ""))));
+      box.append(grid); b.append(box);
+    }
+    function flip(k) {
+      const c = st.cards[k];
+      if (st.lock || c.open || c.by != null) return;
+      c.open = true; st.flip.push(k); sfx.click(); render();
+      if (st.flip.length < 2) return;
+      st.lock = true;
+      const [a, z] = st.flip.map((i) => st.cards[i]);
+      setTimeout(() => {
+        if (st.phase !== "memory") return;
+        if (a.e === z.e) { a.by = z.by = st.turn; addScore(st.turn, 100); sfx.good(); }
+        else { st.turn = (st.turn + 1) % S.teams.length; sfx.bad(); }
+        a.open = z.open = false; st.flip = []; st.lock = false; render();
+        if (st.cards.every((x) => x.by != null)) setTimeout(() => showResults(), 600);
+      }, a.e === z.e ? 450 : 950);
+    }
+    function render() {
+      stopTimers();
+      const b = body(); b.innerHTML = "";
+      if (st.phase === "pick") {
+        setTurn(null);
+        const grid = h("div", { class: "mini-grid" });
+        D.LIST.forEach((m) => grid.append(screenCard(m, () => begin(m.id))));
+        grid.append(h("button", { class: "mini-card rand", type: "button", onclick: () => begin("random") }, h("span", { class: "mi", html: DICE }), h("h3", {}, "عشوائي"), h("p", {}, "خل الحظ يختار التحدي")));
+        b.append(h("div", { class: "band-head", style: "margin-bottom:14px" }, h("div", {}, h("h2", { style: "font-size:1.8rem" }, "تحديات الشاشة"), h("p", {}, "الكل يشوف نفس الشاشة، واللي يجاوب أول ياخذ النقاط."))), grid);
+      } else if (st.phase === "round") { setTurn(null); roundView(b); }
+      else if (st.phase === "memory") memoryView(b);
+    }
+    G.cleanup = () => { st.phase = "gone"; };
+    if (preset) begin(preset); else render();
+  }
+
   /* ---------- الخلطة (شاشة وحدة): جولتين أسئلة ثم تحدي سريع، 9 جولات ---------- */
   const MIX_PLAN = ["q", "q", "m", "q", "q", "m", "q", "q", "m"];
   const MIX_PTS = { 1: 100, 2: 200, 3: 300 };
@@ -1239,7 +1364,7 @@
   function renderSound() { const b = $("#soundBtn"); b.innerHTML = S.sound ? ICON.on : ICON.off; b.setAttribute("aria-pressed", S.sound ? "true" : "false"); b.setAttribute("aria-label", S.sound ? "الصوت شغّال" : "الصوت مطفي"); }
   $("#soundBtn").onclick = () => { S.sound = !S.sound; save(); renderSound(); if (S.sound) sfx.click(); };
 
-  renderSound(); heroHex(); renderTeams(); renderCats(); renderGames(); renderScores();
+  renderSound(); heroHex(); renderTeams(); renderCats(); renderGames(); renderScreens(); renderScores();
 
   /* shared with online.js */
   window.J = { h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, renderMinis, MIX_PLAN, MIX_PTS, mixLvl, mixTrack, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
