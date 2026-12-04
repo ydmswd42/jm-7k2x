@@ -1,3 +1,4 @@
+window.QG = window.QG || {}; window.QGadd = window.QGadd || ((game, cat, list) => { const g = (QG[game] = QG[game] || {}); g[cat] = (g[cat] || []).concat(list); });
 /* بنك القنبلة (2): حيوانات، جسم، فضاء، كيمياء، رياضيات، تاريخ العالم، معالم */
 QGadd("bomb", "animals", [
   [1, "أي حيوان يلقب بملك الغابة؟", "الأسد", ["النمر", "الفيل", "الدب"]],

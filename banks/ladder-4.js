@@ -1,3 +1,4 @@
+window.QG = window.QG || {}; window.QGadd = window.QGadd || ((game, cat, list) => { const g = (QG[game] = QG[game] || {}); g[cat] = (g[cat] || []).concat(list); });
 /* بنك السلّم (4): تاريخ عالمي، معالم وآثار، بحار وطيور، اختراعات واكتشافات، أكلات */
 QGadd("ladder", "world_history", [
   [1, "الحضارة اللي أسست مدينة قرطاج؟", "الفينيقية", ["الرومانية", "الإغريقية", "الفرعونية"]],

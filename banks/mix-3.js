@@ -1,3 +1,4 @@
+window.QG = window.QG || {}; window.QGadd = window.QGadd || ((game, cat, list) => { const g = (QG[game] = QG[game] || {}); g[cat] = (g[cat] || []).concat(list); });
 /* بنك المزيج (3): بحار، اختراعات، طعام، مدن سعودية، عربي، تقنية */
 QGadd("mix", "arabic", [
   [1, "ما ضد كلمة صعب؟", "سهل", ["بعيد", "كبير", "ثقيل"]],

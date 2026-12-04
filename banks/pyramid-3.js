@@ -1,3 +1,4 @@
+window.QG = window.QG || {}; window.QGadd = window.QGadd || ((game, cat, list) => { const g = (QG[game] = QG[game] || {}); g[cat] = (g[cat] || []).concat(list); });
 /* بنك الهرم (3): بحار وطيور، اختراعات، أكلات، مدن سعودية، لغة عربية، تقنية */
 QGadd("pyramid", "ksa_cities", [
   [1, "ما اسم المدينة التي فيها الحرم المكي؟", "مكة", ["جدة", "الطائف", "المدينة"]],

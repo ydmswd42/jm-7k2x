@@ -1,3 +1,4 @@
+window.QG = window.QG || {}; window.QGadd = window.QGadd || ((game, cat, list) => { const g = (QG[game] = QG[game] || {}); g[cat] = (g[cat] || []).concat(list); });
 /* بنك البقاء (1): جغرافيا، عواصم، علوم، ديني، سيرة */
 QGadd("survive", "geography", [
   [1,  "أي نهر يمر بمدينة فولغوغراد ويصب في بحر قزوين؟", "الفولغا", ["الدانوب", "الدون", "الراين"]],

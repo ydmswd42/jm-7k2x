@@ -1,3 +1,4 @@
+window.QG = window.QG || {}; window.QGadd = window.QGadd || ((game, cat, list) => { const g = (QG[game] = QG[game] || {}); g[cat] = (g[cat] || []).concat(list); });
 /* بنك السلّم (5): مدن سعودية، لغة عربية، تقنية، تطبيقات، ذكاء اصطناعي */
 QGadd("ladder", "ksa_cities", [
   [1, "عاصمة المملكة العربية السعودية؟", "الرياض", ["جدة", "مكة", "الدمام"]],

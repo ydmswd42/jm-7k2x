@@ -1,3 +1,4 @@
+window.QG = window.QG || {}; window.QGadd = window.QGadd || ((game, cat, list) => { const g = (QG[game] = QG[game] || {}); g[cat] = (g[cat] || []).concat(list); });
 /* بنك القنبلة (3): بحار، اختراعات، طعام، مدن سعودية، عربي، تقنية */
 QGadd("bomb", "inventions", [
   [1, "من اخترع الهاتف؟", "غراهام بيل", ["إديسون", "ماركوني", "تسلا"]],

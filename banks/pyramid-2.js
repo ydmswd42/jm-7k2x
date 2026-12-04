@@ -1,3 +1,4 @@
+window.QG = window.QG || {}; window.QGadd = window.QGadd || ((game, cat, list) => { const g = (QG[game] = QG[game] || {}); g[cat] = (g[cat] || []).concat(list); });
 /* بنك الهرم (2): حيوانات، جسم، فضاء، كيمياء، رياضيات، تاريخ عالمي، معالم */
 QGadd("pyramid", "landmarks", [
   [1, "في أي مدينة يقع برج بيزا المائل؟", "بيزا", ["روما", "ميلانو", "فلورنسا"]],

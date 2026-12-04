@@ -1,3 +1,4 @@
+window.QG = window.QG || {}; window.QGadd = window.QGadd || ((game, cat, list) => { const g = (QG[game] = QG[game] || {}); g[cat] = (g[cat] || []).concat(list); });
 /* بنك السلّم (3): حيوانات، جسم الإنسان، الفضاء، كيمياء وعناصر، رياضيات وأرقام */
 QGadd("ladder", "animals", [
   [1, "أكبر حيوان في العالم؟", "الحوت الأزرق", ["الفيل الأفريقي", "القرش الحوتي", "الزرافة"]],

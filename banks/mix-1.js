@@ -1,3 +1,4 @@
+window.QG = window.QG || {}; window.QGadd = window.QGadd || ((game, cat, list) => { const g = (QG[game] = QG[game] || {}); g[cat] = (g[cat] || []).concat(list); });
 /* بنك المزيج (1): جغرافيا، عواصم، علوم، ديني، سيرة، تاريخ إسلامي، سعودية */
 QGadd("mix", "geography", [
   [1, "أي دولة عربية عاصمتها عمّان؟", "الأردن", ["لبنان", "سوريا", "فلسطين"]],

@@ -1,3 +1,4 @@
+window.QG = window.QG || {}; window.QGadd = window.QGadd || ((game, cat, list) => { const g = (QG[game] = QG[game] || {}); g[cat] = (g[cat] || []).concat(list); });
 /* بنك الهرم (1): جغرافيا، عواصم وأعلام، علوم، ديني، سيرة، تاريخ إسلامي، سعودية */
 QGadd("pyramid", "capitals", [
   [1, "ما ألوان العلم الياباني؟", "أبيض وأحمر", ["أزرق وأبيض", "أخضر وأحمر", "أسود وأصفر"]],

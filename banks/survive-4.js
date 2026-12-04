@@ -1,3 +1,4 @@
+window.QG = window.QG || {}; window.QGadd = window.QGadd || ((game, cat, list) => { const g = (QG[game] = QG[game] || {}); g[cat] = (g[cat] || []).concat(list); });
 /* بنك البقاء (4): معالم، بحار، اختراعات، أكلات، مدن سعودية، لغة عربية، تقنية */
 QGadd("survive", "landmarks", [
   [1, "أي دولة فيها أهرامات الجيزة؟", "مصر", ["السودان", "المكسيك", "العراق"]],

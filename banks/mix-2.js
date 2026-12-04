@@ -1,3 +1,4 @@
+window.QG = window.QG || {}; window.QGadd = window.QGadd || ((game, cat, list) => { const g = (QG[game] = QG[game] || {}); g[cat] = (g[cat] || []).concat(list); });
 /* بنك المزيج (2): حيوانات، جسم، فضاء، كيمياء، رياضيات، تاريخ العالم، معالم */
 QGadd("mix", "body", [
   [1, "كم عدد الرئتين في جسم الإنسان؟", "2", ["1", "3", "4"]],

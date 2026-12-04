@@ -1,3 +1,4 @@
+window.QG = window.QG || {}; window.QGadd = window.QGadd || ((game, cat, list) => { const g = (QG[game] = QG[game] || {}); g[cat] = (g[cat] || []).concat(list); });
 /* بنك البقاء (2): ديني، سيرة، تاريخ إسلامي، سعودية، حيوانات */
 QGadd("survive", "religion", [
   [1, "أول سورة في ترتيب المصحف؟", "الفاتحة", ["البقرة", "الإخلاص", "الناس"]],

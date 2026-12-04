@@ -1,3 +1,4 @@
+window.QG = window.QG || {}; window.QGadd = window.QGadd || ((game, cat, list) => { const g = (QG[game] = QG[game] || {}); g[cat] = (g[cat] || []).concat(list); });
 /* بنك البقاء (3): جسم الإنسان، فضاء، كيمياء، رياضيات، تاريخ عالمي */
 QGadd("survive", "body", [
   [1, "كم عدد أسنان الإنسان البالغ؟", "32", ["28", "30", "36"]],

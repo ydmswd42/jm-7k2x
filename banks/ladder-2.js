@@ -1,3 +1,4 @@
+window.QG = window.QG || {}; window.QGadd = window.QGadd || ((game, cat, list) => { const g = (QG[game] = QG[game] || {}); g[cat] = (g[cat] || []).concat(list); });
 /* بنك السلّم (2): ديني، السيرة النبوية، تاريخ إسلامي، السعودية والخليج */
 QGadd("ladder", "religion", [
   [1, "أول سورة في المصحف؟", "الفاتحة", ["البقرة", "الناس", "الإخلاص"]],

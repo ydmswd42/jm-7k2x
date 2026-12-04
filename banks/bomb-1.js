@@ -1,3 +1,4 @@
+window.QG = window.QG || {}; window.QGadd = window.QGadd || ((game, cat, list) => { const g = (QG[game] = QG[game] || {}); g[cat] = (g[cat] || []).concat(list); });
 /* بنك القنبلة (1): جغرافيا، عواصم، علوم، ديني، سيرة، تاريخ إسلامي، سعودية */
 QGadd("bomb", "geography", [
   [1, "أي دولة تُعرف بأرض الأرز والكيمونو؟", "اليابان", ["الصين", "كوريا", "تايلاند"]],
