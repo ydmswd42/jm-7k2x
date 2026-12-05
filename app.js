@@ -434,7 +434,6 @@
     { id: "ten", name: "تحدي 10", c: "var(--teal)", desc: "موضوع له 10 إجابات. كل غلطة ✕، وبعد 3 أغلاط يجي دور السرقة.", tags: ["2-4 فرق", "قوائم"], start: startTen },
     { id: "hex", name: "خلية الحروف", c: "var(--sky)", desc: "شبكة حروف سداسية. جاوب على الحرف وخذ خليته، وأول فريق يوصّل طرف بطرف يفوز.", tags: ["فريقين", "حروف"], start: startHex },
     { id: "bomb", name: "القنبلة", c: "var(--coral)", desc: "قل إجابة من الموضوع ومرّر الجوال. وقت القنبلة مخفي، واللي تنفجر عنده يخسر.", tags: ["لاعبين أفراد"], fresh: true, start: startBomb },
-    { id: "auction", name: "المزاد", c: "var(--gold)", desc: "الفرق تزايد على كم إجابة تقدر تذكر. اللي يرسى عليه المزاد لازم يثبتها خلال دقيقة.", tags: ["2-4 فرق"], fresh: true, start: startAuction },
     { id: "ladder", name: "السلّم", c: "var(--teal)", desc: "كل جواب صح يطلعك درجة ويضاعف نقاطك. تكمل ولا تحفظ؟ الغلط يطيّحك.", tags: ["2-4 فرق"], fresh: true, start: startLadder },
     { id: "survive", name: "البقاء", c: "var(--coral)", desc: "الأسئلة تصعب والوقت يقل. اللي يغلط يطلع، وآخر فريق يظل فيه لاعب يفوز.", tags: ["2-4 فرق", "إقصاء"], fresh: true, start: startSurvive },
     { id: "pyramid", name: "الهرم", c: "var(--sky)", desc: "7 مراحل ووقت واحد للكل. اللي يوصل القمة لحاله يفوز، وإذا وصل أكثر من فريق: مواجهة معادلة.", tags: ["2-4 فرق", "سباق"], fresh: true, start: startPyramid },
@@ -1019,91 +1018,6 @@
     render();
   }
 
-
-  /* ---------- 5. المزاد: الفرق تزايد على كم إجابة تقدر تذكر، والموقع يتأكد من الأجوبة ---------- */
-  function startAuction() {
-    G.noTeams = false;
-    const prompts = promptPool("auction");
-    let pi = 0;
-    const st = {};
-    let timer = null;
-    const match = (list, txt) => { const v = norm(txt); if (!v) return null; return list.find((x) => { const n = norm(x); return n === v || (v.length >= 3 && n.length >= 3 && (n.includes(v) || v.includes(n))); }) || null; };
-    function setTopic() { const p = prompts[pi++ % prompts.length]; Object.assign(st, { t: p.t, list: p.a || [], bid: 1, leader: null }); }
-    function newRound() { setTopic(); Object.assign(st, { phase: "bid", found: [], last: null, msg: null }); render(); }
-    const max = () => st.list.length;
-    function render() {
-      if (timer && st.phase !== "go") { timer.stop(); timer = null; }
-      setTurn(st.leader);
-      const b = body(); b.innerHTML = "";
-      b.append(h("p", { class: "muted", style: "font-weight:600" }, "الموضوع"), h("h2", { class: "ten-topic" }, st.t),
-        h("p", { class: "muted", style: "margin-top:-6px" }, "عدد الأجوبة الصح في هذا الموضوع: " + max()));
-      if (st.phase === "bid") {
-        const left = h("div", { class: "panel", style: "align-items:center;text-align:center" },
-          h("span", { class: "muted", style: "font-weight:600" }, "أعلى مزايدة"),
-          h("span", { class: "big-num num" }, st.leader == null ? "—" : st.bid),
-          h("span", { style: "font-weight:700;font-size:1.2rem" }, st.leader == null ? "محد زايد للحين" : S.teams[st.leader].name + " يقولون يقدرون يذكرون " + st.bid),
-          h("div", { class: "q-row", style: "justify-content:center" },
-            h("button", { class: "btn btn-gold", type: "button", disabled: st.leader == null || null, onclick: () => { st.phase = "go"; sfx.good(); render(); } }, "رسى المزاد"),
-            h("button", { class: "btn btn-ghost", type: "button", onclick: () => { setTopic(); render(); } }, "موضوع ثاني")));
-        const bidders = h("div", { class: "bidders" });
-        S.teams.forEach((t, i) => bidders.append(h("div", { class: "bidder" + (st.leader === i ? " lead" : ""), style: `--c:${tc(i)}` },
-          h("span", { class: "name" }, h("i"), t.name),
-          h("span", { class: "q-row" },
-            h("button", { class: "btn btn-soft btn-sm", type: "button", disabled: st.leader === i || st.bid >= max() || null, onclick: () => { st.bid = Math.min(max(), st.leader == null ? st.bid : st.bid + 1); st.leader = i; sfx.click(); render(); } }, st.leader == null ? "يبدأ بـ " + st.bid : "زايد " + Math.min(max(), st.bid + 1)),
-            h("button", { class: "btn btn-soft btn-sm", type: "button", disabled: st.leader === i || st.bid + 2 > max() || null, onclick: () => { st.bid = Math.min(max(), st.bid + 2); st.leader = i; sfx.click(); render(); } }, "+2")))));
-        b.append(h("div", { class: "auction-layout" }, left, h("div", { class: "panel" }, h("h3", { style: "font-size:1.4rem" }, "المزايدة"), bidders,
-          h("p", { class: "muted", style: "font-size:.88rem" }, "اللي يرسى عليه المزاد عنده دقيقة يذكر العدد اللي قاله. اكتبوا كل جواب والموقع يتأكد منه. ينجح: العدد × 100. يفشل: كل فريق ثاني ياخذ العدد × 50."))));
-      } else if (st.phase === "go") {
-        timer = makeTimer(60, { big: true, onEnd: fail });
-        const counter = h("div", { class: "counter", "aria-live": "polite" }, h("b", { class: "num" }, st.found.length), h("span", { class: "num" }, "/ " + st.bid));
-        const inp = h("input", { class: "input", id: "auc-guess", placeholder: "اكتب الجواب واضغط إدخال", autocomplete: "off", "aria-label": "اكتب الجواب" });
-        const feed = h("p", { class: "feed" + (st.last ? (st.last.ok ? " ok" : " bad") : ""), "aria-live": "polite" }, st.last ? st.last.text + (st.last.ok ? " ✓" : st.last.dup ? " (مكرر)" : " ✕ مو من الأجوبة") : "");
-        const submit = () => {
-          const v = inp.value.trim(); if (!v) return;
-          const m = match(st.list, v);
-          if (m && !st.found.includes(m)) { st.found.push(m); st.last = { text: m, ok: true }; sfx.good(); }
-          else { st.last = { text: v, ok: false, dup: !!m }; sfx.bad(); }
-          inp.value = ""; counter.querySelector("b").textContent = st.found.length;
-          feed.className = "feed " + (st.last.ok ? "ok" : "bad"); feed.textContent = st.last.text + (st.last.ok ? " ✓" : st.last.dup ? " (مكرر)" : " ✕ مو من الأجوبة");
-          chips.innerHTML = ""; st.found.forEach((f) => chips.append(h("span", { class: "tag new", style: `--c:${tc(st.leader)}` }, f)));
-          if (st.found.length >= st.bid) success(); else inp.focus();
-        };
-        inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); submit(); } });
-        const chips = h("div", { class: "chips" }, st.found.map((f) => h("span", { class: "tag new", style: `--c:${tc(st.leader)}` }, f)));
-        b.append(h("div", { class: "auction-layout" },
-          h("div", { class: "panel", style: "align-items:center;text-align:center" }, turnPill(st.leader, "يذكرون الحين: "), timer.el, counter),
-          h("div", { class: "panel" },
-            h("div", { class: "q-row" }, inp, h("button", { class: "btn btn-gold", type: "button", onclick: submit }, "تحقق")), feed, chips,
-            h("div", { class: "q-row" },
-              h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => { st.found.push("(قبله المضيف)"); counter.querySelector("b").textContent = st.found.length; sfx.good(); if (st.found.length >= st.bid) success(); } }, "قبول يدوي ✓"),
-              h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: fail }, "استسلموا")))));
-        timer.start();
-        inp.focus({ preventScroll: true });
-      } else {
-        b.append(h("div", { class: "panel", style: "max-width:720px" }, h("div", { class: "notice", style: `--c:${st.msg.c}` }, st.msg.t),
-          h("h3", { style: "font-size:1.2rem" }, "كل الأجوبة الصح"),
-          h("div", { class: "chips" }, st.list.map((x) => h("span", { class: "tag" + (st.found.includes(x) ? " new" : "") }, x))),
-          h("div", { class: "q-row" }, h("button", { class: "btn btn-gold", type: "button", onclick: newRound }, "الموضوع التالي"))));
-      }
-    }
-    function success() {
-      if (st.phase !== "go") return;
-      timer && timer.stop();
-      addScore(st.leader, st.bid * 100); sfx.win(); confetti();
-      st.msg = { t: `${S.teams[st.leader].name} ثبتوا ${st.bid}! +${st.bid * 100}`, c: tc(st.leader) };
-      st.phase = "done"; render();
-    }
-    function fail() {
-      if (st.phase !== "go") return;
-      timer && timer.stop();
-      S.teams.forEach((_, i) => { if (i !== st.leader) addScore(i, st.bid * 50); });
-      sfx.bad();
-      st.msg = { t: `${S.teams[st.leader].name} ما ثبتوا. كل فريق ثاني ياخذ ${st.bid * 50}`, c: "var(--bad)" };
-      st.phase = "done"; render();
-    }
-    G.cleanup = () => { if (timer) timer.stop(); };
-    newRound();
-  }
 
   /* ---------- تحديات الشاشة الوحدة: 7 ألعاب يلعبها الكل على نفس الشاشة ---------- */
   const SC_ICON = {"emoji":"<path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\"/><path d=\"M9 10l.01 0\"/><path d=\"M15 10l.01 0\"/><path d=\"M9.5 15a3.5 3.5 0 0 0 5 0\"/>","proverb":"<path d=\"M10 11h-4a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h3a1 1 0 0 1 1 1v6c0 2.667 -1.333 4.333 -4 5\"/><path d=\"M19 11h-4a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1h3a1 1 0 0 1 1 1v6c0 2.667 -1.333 4.333 -4 5\"/>","anagram":"<path d=\"M3 16v-6a2 2 0 1 1 4 0v6\"/><path d=\"M3 13h4\"/><path d=\"M10 8v6a2 2 0 1 0 4 0v-1a2 2 0 1 0 -4 0v1\"/><path d=\"M20.732 12a2 2 0 0 0 -3.732 1v1a2 2 0 0 0 3.726 1.01\"/>","closest":"<path d=\"M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0\"/><path d=\"M7 12a5 5 0 1 0 10 0a5 5 0 1 0 -10 0\"/><path d=\"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0\"/>","tf":"<path d=\"M7 12l5 5l10 -10\"/><path d=\"M2 12l5 5m5 -5l5 -5\"/>","chrono":"<path d=\"M6.5 7h11\"/><path d=\"M6.5 17h11\"/><path d=\"M6 20v-2a6 6 0 1 1 12 0v2a1 1 0 0 1 -1 1h-10a1 1 0 0 1 -1 -1\"/><path d=\"M6 4v2a6 6 0 1 0 12 0v-2a1 1 0 0 0 -1 -1h-10a1 1 0 0 0 -1 1\"/>","memory":"<path d=\"M3.604 7.197l7.138 -3.109a.96 .96 0 0 1 1.27 .527l4.924 11.902a1 1 0 0 1 -.514 1.304l-7.137 3.109a.96 .96 0 0 1 -1.271 -.527l-4.924 -11.903a1 1 0 0 1 .514 -1.304l0 .001\"/><path d=\"M15 4h1a1 1 0 0 1 1 1v3.5\"/><path d=\"M20 6c.264 .112 .52 .217 .768 .315a1 1 0 0 1 .53 1.311l-2.298 5.374\"/>"};

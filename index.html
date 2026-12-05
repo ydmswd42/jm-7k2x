@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#f7f0df">
-<script>try { if (localStorage.getItem("jm.look") === "bloom") document.documentElement.dataset.look = "bloom"; } catch (e) {}</script>
+<script>try { var lk = localStorage.getItem("jm.look"); if (lk === "bloom" || lk === "palm") document.documentElement.dataset.look = lk; } catch (e) {}</script>
 <title>ألعاب جَمعة</title>
-<meta name="description" content="ألعاب أسئلة جماعية للجلسات على شاشة وحدة">
+<meta name="description" content="ألعاب جماعية للجلسات: على شاشة وحدة أو كل واحد بجواله">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@400;700&family=Changa:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
@@ -885,6 +885,108 @@ html[data-look="bloom"] .chal-desert .cd-dunes svg path, html[data-look="bloom"]
 .cd-dunes { position: relative; z-index: 1; height: 110px; margin-top: -10px; pointer-events: none; }
 .cd-dunes svg { display: block; width: 100%; height: 100%; }
 @media (max-width: 560px) { .cd-go { justify-self: stretch; } }
+
+/* ===== قائمة الشكل: 3 تصاميم تختار منها ===== */
+.look-wrap { position: relative; }
+.look-menu { position: absolute; top: calc(100% + 8px); inset-inline-end: 0; z-index: 60; min-width: 220px; padding: 8px; border-radius: 18px; border: 1px solid var(--line); background: var(--surface); box-shadow: 0 18px 40px -18px #0006; display: grid; gap: 4px; }
+.look-menu button { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 6px 12px; border: 0; border-radius: 12px; background: transparent; text-align: start; font-weight: 700; color: var(--text); }
+.look-menu button:hover { background: var(--bg-2); }
+.look-menu button[aria-checked="true"] { background: var(--raised); }
+.look-menu .sw { width: 30px; height: 30px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 2px #0001; }
+.look-menu small { display: block; font-weight: 500; color: var(--muted); font-size: .8rem; }
+.look-menu .on { margin-inline-start: auto; color: var(--gold); font-size: 1.1rem; visibility: hidden; }
+.look-menu button[aria-checked="true"] .on { visibility: visible; }
+
+/* ===== الواجهة: خيارين واضحين بدل زرين ===== */
+.hero .choose { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 28px; max-width: 640px; }
+.choice { display: grid; gap: 6px; align-content: start; padding: 18px 18px 16px; border-radius: 20px; border: 1.5px solid var(--line); background: var(--surface); color: var(--text); text-align: start; text-decoration: none; transition: transform .2s var(--ease), border-color .2s, box-shadow .2s; }
+.choice:hover { transform: translateY(-3px); border-color: var(--gold); box-shadow: 0 14px 30px -18px var(--gold); }
+.choice .ci { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--raised); color: var(--gold); }
+.choice .ci svg { width: 24px; height: 24px; }
+.choice b { font-family: var(--display); font-size: 1.35rem; font-weight: 700; line-height: 1.3; }
+.choice span { color: var(--muted); font-size: .95rem; line-height: 1.6; }
+.choice .go { margin-top: 6px; color: var(--gold); font-weight: 800; font-size: .95rem; }
+.choice.main { background: var(--gold); border-color: var(--gold); color: var(--gold-ink); }
+.choice.main .ci { background: color-mix(in srgb, var(--gold-ink) 18%, transparent); color: var(--gold-ink); }
+.choice.main span, .choice.main .go { color: var(--gold-ink); opacity: .9; }
+@media (max-width: 560px) { .hero .choose { grid-template-columns: 1fr; } }
+.step-nav { position: sticky; top: calc(68px + env(safe-area-inset-top, 0px)); z-index: 30; display: flex; gap: 6px; justify-content: center; padding: 8px; margin: 0 auto; width: fit-content; max-width: calc(100% - 24px); border-radius: 999px; background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--line); backdrop-filter: blur(8px); overflow-x: auto; }
+.step-nav a { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px; color: var(--text); font-weight: 700; font-size: .9rem; text-decoration: none; white-space: nowrap; }
+.step-nav a:hover { background: var(--bg-2); }
+.step-nav a i { font-style: normal; display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--gold); color: var(--gold-ink); font-size: .78rem; }
+.room-band .games { margin-top: 4px; }
+
+/* ألعاب الغرفة للضيف: يشوفها بس ما يضغطها */
+.game-card.ro { cursor: default; }
+.game-card.ro:hover { transform: none; }
+.game-card:disabled { opacity: 1; color: inherit; }
+
+/* ===== الشكل الثالث: «النخلة» ===== */
+.hero-palm { display: none; }
+html[data-look="palm"] {
+  --bg: #f1f7f6; --bg-2: #e3efed; --surface: #ffffff; --raised: #dcebe8; --line: #c9dfdb; --line-2: #a9c9c3;
+  --text: #0f3a35; --muted: #4f736d; --gold: #0e6b62; --brass: #d39a25; --gold-ink: #ffffff;
+  --teal: #d39a25; --coral: #c8642c; --sky: #2f6f9f; --good: #2e7d4f; --bad: #c0503a;
+  --felt: #e6f1ef; --felt-2: #dcebe8; --wood: #d39a25; --card: #ffffff; --card-ink: #0f3a35; --card-edge: #c9dfdb;
+}
+html[data-look="palm"] body { background: linear-gradient(180deg, #e2f2f6 0, var(--bg) 520px); }
+html[data-look="palm"] .hero-arch, html[data-look="palm"] #vine { display: none; }
+html[data-look="palm"] .hero-palm { display: block; position: absolute; z-index: 3; inset-inline-end: max(2vw, 8px); top: 12px; height: calc(100% - 16px); max-height: 560px; aspect-ratio: 400 / 520; cursor: pointer; touch-action: pan-y; }
+html[data-look="palm"] .hero-palm svg { width: 100%; height: 100%; display: block; overflow: visible; }
+@media (max-width: 760px) { html[data-look="palm"] .hero-palm { position: relative; inset: auto; height: auto; width: min(320px, 82vw); margin: 0 auto 8px; order: -1; } }
+.hero-palm .tree-hint { position: absolute; bottom: 14px; inset-inline-start: 22px; padding: 4px 10px; border-radius: 999px; background: var(--bg); font-size: .82rem; font-weight: 600; color: var(--gold); pointer-events: none; }
+.hero-palm .shk { transform-box: view-box; transform-origin: 200px 506px; }
+.hero-palm .shk.go { animation: bshake .7s cubic-bezier(.36, .07, .19, .97); }
+.date-drop { position: absolute; z-index: 4; width: 10px; height: 14px; border-radius: 50%; pointer-events: none; }
+html[data-look="palm"] .btn-gold { box-shadow: 0 5px 0 #08463f; } html[data-look="palm"] .btn-gold:hover { box-shadow: 0 7px 0 #08463f; } html[data-look="palm"] .btn-gold:active { box-shadow: 0 2px 0 #08463f; }
+html[data-look="palm"] .mem-card { box-shadow: 0 4px 0 #08463f; }
+html[data-look="palm"] .sc-head .g-ic, html[data-look="palm"] .game-card .tag.new { background: #dcefeb; color: var(--gold); }
+html[data-look="palm"] .q-answer { background: #e6f3f0; border-color: #b9d8d2; }
+html[data-look="palm"] .pk-search:focus { box-shadow: 0 0 0 3px #0e6b6222; }
+html[data-look="palm"] .game-card .art { background: linear-gradient(180deg, #eaf5f3, #dcebe8); }
+html[data-look="palm"] .tile { background: #e6f3f0; } html[data-look="palm"] .tile:hover { background: #d3ebe6; }
+html[data-look="palm"] .hex > span { background: #e6f3f0; }
+html[data-look="palm"] .cat-tile.rolling { background: #fbefd2; }
+html[data-look="palm"] .hero h1 { font-weight: 700; color: var(--text) !important; }
+html[data-look="palm"] .chal-desert::before { border-color: #d39a2555; }
+
+/* ===== ألعاب الغرفة الجديدة ===== */
+.rg-wrap { max-width: 720px; margin-inline: auto; display: grid; gap: 16px; }
+.rg-head { margin: 0; font-weight: 700; color: var(--muted); }
+.rg-q { font-family: var(--serif); font-weight: 700; font-size: clamp(1.5rem, 4.6vw, 2.2rem); line-height: 1.45; margin: 0; }
+.rg-opts { display: grid; gap: 10px; }
+.rg-opt { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 16px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--bg-2); color: var(--text); text-align: start; font-weight: 700; font-size: 1.1rem; }
+.rg-opt:hover:not(:disabled) { border-color: var(--gold); }
+.rg-opt[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: var(--gold-ink); }
+.rg-opt:disabled { cursor: default; }
+.rg-opt.truth { border-color: var(--good); background: color-mix(in srgb, var(--good) 14%, var(--surface)); }
+.rg-opt .who { margin-inline-start: auto; font-size: .82rem; font-weight: 600; color: var(--muted); text-align: end; }
+.rg-opt.truth .who { color: var(--good); }
+.rg-done { display: flex; flex-wrap: wrap; gap: 6px; }
+.rg-done span { padding: 4px 12px; border-radius: 999px; background: var(--bg-2); font-size: .85rem; font-weight: 600; }
+.rg-done span.ok { background: color-mix(in srgb, var(--good) 18%, var(--surface)); color: var(--good); }
+.rg-items { display: grid; gap: 8px; counter-reset: rk; }
+.rg-item { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 8px 14px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); font-weight: 700; font-size: 1.1rem; color: var(--text); text-align: start; }
+.rg-item b { min-width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; background: var(--gold); color: var(--gold-ink); font-size: .95rem; }
+.rg-item.wait b { background: var(--bg-2); color: var(--muted); }
+.rg-secret { padding: 12px 16px; border-radius: 14px; background: var(--raised); font-weight: 700; }
+.rg-secret strong { color: var(--gold); font-size: 1.3rem; }
+.case-intro { font-size: 1.08rem; line-height: 1.9; }
+.case-sus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.case-sus button { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); text-align: start; color: var(--text); }
+.case-sus button b { font-size: 1.1rem; }
+.case-sus button small { color: var(--muted); font-size: .85rem; line-height: 1.5; }
+.case-sus button:hover:not(:disabled) { border-color: var(--gold); }
+.case-sus button.mine { border-color: var(--gold); background: var(--raised); }
+.case-sus button.culprit { border-color: var(--good); background: color-mix(in srgb, var(--good) 14%, var(--surface)); }
+.case-sus button:disabled { cursor: default; }
+.case-clues { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.case-clues li { padding: 10px 14px; border-radius: 12px; background: var(--bg-2); line-height: 1.7; border-inline-start: 4px solid var(--brass); }
+.case-clues li.new { border-inline-start-color: var(--gold); background: var(--raised); }
+.case-stage { display: inline-flex; gap: 6px; }
+.case-stage i { width: 26px; height: 8px; border-radius: 4px; background: var(--line); }
+.case-stage i.on { background: var(--gold); }
+@media (max-width: 560px) { .case-sus { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -905,7 +1007,12 @@ html[data-look="bloom"] .chal-desert .cd-dunes svg path, html[data-look="bloom"]
       <a class="brand" href="#top" aria-label="جَمعة، الصفحة الرئيسية"><span class="brand-mark" aria-hidden="true">ج</span>جَمعة</a>
       <span class="spacer"></span>
       <div class="mini-scores" id="miniScores" aria-label="النقاط"></div>
-      <button class="look-btn" id="lookBtn" type="button" aria-label="غيّر شكل الموقع"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2.4"/><path d="M12 9.6c-1.6-3.2-.6-6 0-6.6.6.6 1.6 3.4 0 6.6zM12 14.4c1.6 3.2.6 6 0 6.6-.6-.6-1.6-3.4 0-6.6zM9.6 12c-3.2 1.6-6 .6-6.6 0 .6-.6 3.4-1.6 6.6 0zM14.4 12c3.2-1.6 6-.6 6.6 0-.6.6-3.4 1.6-6.6 0z"/></svg><span id="lookName">زهر</span></button>
+      <div class="look-wrap"><button class="look-btn" id="lookBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="lookMenu" aria-label="غيّر شكل الموقع"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2.4"/><path d="M12 9.6c-1.6-3.2-.6-6 0-6.6.6.6 1.6 3.4 0 6.6zM12 14.4c1.6 3.2.6 6 0 6.6-.6-.6-1.6-3.4 0-6.6zM9.6 12c-3.2 1.6-6 .6-6.6 0 .6-.6 3.4-1.6 6.6 0zM14.4 12c3.2-1.6 6-.6 6.6 0-.6.6-3.4 1.6-6.6 0z"/></svg><span id="lookName">الشكل</span></button>
+      <div class="look-menu" id="lookMenu" role="menu" aria-label="شكل الموقع" hidden>
+        <button type="button" role="menuitemradio" data-look="arabesque"><span class="sw" style="background:linear-gradient(135deg,#f7f0df 50%,#1f5f45 50%)"></span><span>أرابيسك<small>كريمي وأخضر</small></span><span class="on" aria-hidden="true">✓</span></button>
+        <button type="button" role="menuitemradio" data-look="bloom"><span class="sw" style="background:linear-gradient(135deg,#fff5f8 50%,#c03a6c 50%)"></span><span>شجرة الزهر<small>وردي وبتلات تطيح</small></span><span class="on" aria-hidden="true">✓</span></button>
+        <button type="button" role="menuitemradio" data-look="palm"><span class="sw" style="background:linear-gradient(135deg,#e2f2f6 50%,#0e6b62 50%)"></span><span>النخلة<small>سما وتمر يطيح</small></span><span class="on" aria-hidden="true">✓</span></button>
+      </div></div>
       <button class="icon-btn" id="soundBtn" aria-pressed="true" aria-label="الصوت شغّال"></button>
     </div>
   </header>
@@ -928,18 +1035,35 @@ html[data-look="bloom"] .chal-desert .cd-dunes svg path, html[data-look="bloom"]
         </svg>
         <span class="tree-hint">المس الشجرة</span>
       </div>
+      <div class="hero-palm" id="palmBox" aria-hidden="true">
+        <svg viewBox="0 0 400 520" fill="none" stroke-linecap="round">
+          <path d="M40 508 Q200 486 360 508" stroke="#d9b98a" stroke-width="2"/>
+          <g class="shk"><g id="palmTree"></g></g>
+        </svg>
+        <span class="tree-hint">هزّ النخلة</span>
+      </div>
       <div class="wrap">
         <div data-enter>
           <div>
             <span class="eyebrow">ألعاب أسئلة للجلسات والعائلة والربع</span>
             <h1 class="split">كل سؤال يكمّل النقش</h1>
-            <p class="lead">قسّموا الجلسة فرق، اختاروا الأقسام، وابدأوا اللعبة. العبوا على شاشة وحدة، أو كل واحد من جواله. ما يحتاج تسجيل ولا تحميل.</p>
-            <div class="actions">
-              <button class="btn btn-gold mag" type="button" id="openOnline">العب من الجوالات</button>
-              <a class="btn btn-ghost" href="#teams">العب على شاشة وحدة</a>
+            <p class="lead">اختاروا كيف تلعبون، وابدأوا خلال دقيقة. ما يحتاج تسجيل ولا تحميل.</p>
+            <div class="choose">
+              <button class="choice main" type="button" id="openOnline">
+                <span class="ci" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></span>
+                <b>كل واحد بجواله</b>
+                <span>واحد يسوي غرفة، والباقين يدخلون بالرمز أو يمسحون الكود.</span>
+                <span class="go">سوّ غرفة أو ادخل وحدة ←</span>
+              </button>
+              <a class="choice" href="#teams">
+                <span class="ci" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
+                <b>شاشة وحدة للكل</b>
+                <span>تلفزيون أو لابتوب. تقسمون فرق وتتناوبون على نفس الشاشة.</span>
+                <span class="go">ابدأ على هالشاشة ←</span>
+              </a>
             </div>
             <div class="hero-facts">
-              <div><b class="num count" data-to="9">9</b><span>ألعاب</span></div>
+              <div><b class="num count" data-to="12">12</b><span>لعبة</span></div>
               <div><b class="num count" data-to="14">14</b><span>تحدي سريع</span></div>
               <div><b class="num count" data-to="51">51</b><span>قسم</span></div>
               <div><b class="num count" data-to="2000" data-plus="1">+2000</b><span>سؤال</span></div>
@@ -951,10 +1075,12 @@ html[data-look="bloom"] .chal-desert .cd-dunes svg path, html[data-look="bloom"]
 
     <div class="orn" aria-hidden="true"><i></i></div>
 
+    <nav class="step-nav" aria-label="خطوات اللعب على شاشة وحدة"><a href="#teams"><i>1</i>الفرق</a><a href="#cats"><i>2</i>الأقسام</a><a href="#games"><i>3</i>اللعبة</a><a href="#screens">تحديات الشاشة</a><a href="#roomGames">ألعاب الجوالات</a></nav>
+
     <section class="band" id="teams">
       <div class="wrap">
         <div class="band-head">
-          <div><span class="step">الخطوة الأولى</span><h2>الفرق</h2><p>من فريقين إلى أربعة. اضغط على الاسم وغيّره.</p></div>
+          <div><span class="step">شاشة وحدة · الخطوة 1 من 3</span><h2>الفرق</h2><p>من فريقين إلى أربعة. اضغط على اسم الفريق وغيّره.</p></div>
           <button class="btn btn-ghost btn-sm" id="resetScores">صفّر النقاط</button>
         </div>
         <div class="teams" id="teamsList"></div>
@@ -964,7 +1090,7 @@ html[data-look="bloom"] .chal-desert .cd-dunes svg path, html[data-look="bloom"]
     <section class="band" id="cats">
       <div class="wrap">
         <div class="band-head">
-          <div><span class="step">الخطوة الثانية</span><h2>الأقسام</h2><p>الأسئلة تنسحب من الأقسام اللي تختارها. تقدر تضيف قسم خاص بأسئلتك.</p></div>
+          <div><span class="step">شاشة وحدة · الخطوة 2 من 3</span><h2>الأقسام</h2><p>اختاروا المواضيع اللي تبون الأسئلة منها. وتقدر تضيف قسم بأسئلتك أنت.</p></div>
         </div>
         <div id="groups"></div>
       </div>
@@ -975,7 +1101,7 @@ html[data-look="bloom"] .chal-desert .cd-dunes svg path, html[data-look="bloom"]
       <div class="wrap">
         <div class="felt">
           <div class="band-head">
-            <div><span class="step">الخطوة الثالثة</span><h2>اختاروا اللعبة</h2><p>كل لعبة بطريقتها، والنقاط تنجمع على نفس الفرق، فتقدرون تلعبون أكثر من لعبة في نفس الجلسة.</p></div>
+            <div><span class="step">شاشة وحدة · الخطوة 3 من 3</span><h2>اختاروا اللعبة</h2><p>اضغط على أي لعبة وتبدأ. النقاط تنجمع للفرق، فتقدرون تلعبون أكثر من لعبة ورا بعض.</p></div>
             <button class="btn btn-gold mix-cta" type="button" id="startMix"><span aria-hidden="true">⚡</span> ابدأ الخلطة: أسئلة وتحديات</button>
           </div>
           <div class="games" id="gamesList"></div>
@@ -987,7 +1113,7 @@ html[data-look="bloom"] .chal-desert .cd-dunes svg path, html[data-look="bloom"]
     <section class="band" id="screens">
       <div class="wrap">
         <div class="band-head">
-          <div><span class="step">على شاشة وحدة</span><h2>تحديات الشاشة</h2><p>الكل يشوف نفس الشاشة ويتسابق: إيموجي، أمثال، حروف، أرقام وغيرها. اللي يجاوب أول ياخذ النقاط.</p></div>
+          <div><span class="step">شاشة وحدة · جولات سريعة</span><h2>تحديات الشاشة</h2><p>الكل يشوف نفس الشاشة ويتسابق: إيموجي، أمثال، حروف، أرقام وغيرها. اللي يجاوب أول ياخذ النقاط.</p></div>
         </div>
         <div class="mini-grid" id="screenList"></div>
       </div>
@@ -998,9 +1124,21 @@ html[data-look="bloom"] .chal-desert .cd-dunes svg path, html[data-look="bloom"]
     <section class="band" id="minis">
       <div class="wrap">
         <div class="band-head">
-          <div><span class="step">بالجوال</span><h2>تحديات الجوال</h2><p>ألعاب مهارة باللمس: كل فريق يمسك الجوال بدوره، أو كل واحد من جواله في وضع الجوالات. الأفضل ياخذ 200 نقطة.</p></div>
+          <div><span class="step">مهارة باللمس</span><h2>تحديات الجوال</h2><p>ألعاب مهارة بدون أسئلة: كل فريق يمسك الجوال بدوره، أو كل واحد بجواله داخل الغرفة. الأفضل ياخذ 200 نقطة.</p></div>
         </div>
         <div class="mini-grid" id="miniList"></div>
+      </div>
+    </section>
+
+    <div class="orn" aria-hidden="true"><i></i></div>
+
+    <section class="band room-band" id="roomGames">
+      <div class="wrap">
+        <div class="band-head">
+          <div><span class="step">كل واحد بجواله</span><h2>ألعاب الغرفة</h2><p>ألعاب تحتاج كل واحد يمسك جواله: يكتب بالسر، يصوّت، ويتهم. سوّوا غرفة واختاروها من هناك.</p></div>
+          <button class="btn btn-gold" type="button" id="openOnline2">سوّ غرفة</button>
+        </div>
+        <div class="games" id="roomGamesList"></div>
       </div>
     </section>
   </main>
@@ -1008,8 +1146,8 @@ html[data-look="bloom"] .chal-desert .cd-dunes svg path, html[data-look="bloom"]
   <footer>
     <div class="wrap">
       <span>جَمعة · ألعاب الجلسات</span>
-      <span>الأقسام والفرق اللي تسويها تنحفظ في متصفحك.</span>
-      <span class="muted num" id="siteVersion">الإصدار 28</span>
+      <span>الفرق والأقسام والشكل اللي تختاره تنحفظ في متصفحك.</span>
+      <span class="muted num" id="siteVersion">الإصدار 29</span>
     </div>
   </footer>
 
@@ -1029,8 +1167,8 @@ html[data-look="bloom"] .chal-desert .cd-dunes svg path, html[data-look="bloom"]
   <div class="stage" id="online" hidden>
     <div class="stage-bar">
       <div class="wrap">
-        <button class="btn btn-ghost btn-sm" id="leaveOnline">→ اطلع</button>
-        <h2 id="onlineTitle">العب من الجوالات</h2>
+        <button class="btn btn-ghost btn-sm" id="leaveOnline">→ اطلع من الغرفة</button>
+        <h2 id="onlineTitle">غرفة الجوالات</h2>
         <span class="spacer"></span>
         <div class="mini-scores" id="onlineScores"></div>
       </div>
@@ -1098,14 +1236,62 @@ window.addEventListener("error", function (e) {
     });
     built = true;
   }
-  function apply(look) {
-    if (look === "bloom") { root.dataset.look = "bloom"; if (!built) buildTree(); } else delete root.dataset.look;
-    nameEl.textContent = look === "bloom" ? "أرابيسك" : "زهر";
-    btn.setAttribute("aria-label", look === "bloom" ? "رجّع شكل الأرابيسك" : "غيّر للشكل الثاني: شجرة الزهر");
-    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = look === "bloom" ? "#fff5f8" : "#f7f0df";
+  /* الشكل الثالث «النخلة»: سعف يتمايل، والتمر يطيح لما تهزها */
+  let palmBuilt = false;
+  const DATES = ["#7a3a16", "#9a4a1c", "#e9b33c", "#c98a2a"];
+  function buildPalm() {
+    const el = document.getElementById("palmTree"); if (!el) return;
+    const r = rng(3), TX = 200, TY = 150; let fr = "", dates = "";
+    for (let k = 0; k < 13; k++) {
+      const a = -Math.PI + .15 + k * (Math.PI - .3) / 12 + (r() - .5) * .1, L = 120 + r() * 36;
+      const x2 = TX + Math.cos(a) * L, y2 = TY + Math.sin(a) * L * .55 + 52 * Math.abs(Math.cos(a));
+      let pin = "";
+      for (let j = 1; j < 12; j++) { const px = TX + (x2 - TX) * j / 12, py = TY + (y2 - TY) * j / 12 - Math.sin(j / 12 * Math.PI) * 22; pin += `M${f1(px)} ${f1(py)} l${f1(Math.cos(a + 1.2) * 16)} ${f1(Math.sin(a + 1.2) * 16 + 9)} M${f1(px)} ${f1(py)} l${f1(Math.cos(a - 1.2) * 16)} ${f1(Math.sin(a - 1.2) * 16 + 9)} `; }
+      fr += `<g class="btb" style="transform-origin:${TX}px ${TY}px;--k:1.4;animation-duration:${(2.6 + r() * 2).toFixed(1)}s;animation-delay:-${(r() * 3).toFixed(1)}s"><path class="btp" pathLength="1" style="--t:.5" stroke="#2f7a3a" stroke-width="3.4" d="M${TX} ${TY} Q${f1((TX + x2) / 2)} ${f1(Math.min(TY, y2) - 36)} ${f1(x2)} ${f1(y2)}"/><path class="btl" style="--t:.6" stroke="#3d9a48" stroke-width="2.2" fill="none" d="${pin}"/></g>`;
+    }
+    for (let k = 0; k < 18; k++) { const x = TX - 20 + (k % 6) * 8 + (r() - .5) * 4, y = TY + 20 + Math.floor(k / 6) * 10 + (r() - .5) * 3; dates += `<circle class="btl" style="--t:.8" cx="${f1(x)}" cy="${f1(y)}" r="4.8" fill="${k % 3 ? "#7a3a16" : "#e9b33c"}"/>`; }
+    el.innerHTML = `<g class="btb" style="transform-origin:${TX}px 506px;--k:.6"><path class="btp" pathLength="1" style="--t:0" stroke="#8a5a2c" stroke-width="18" d="M${TX} 506 Q${TX - 14} 330 ${TX} ${TY}"/><path class="btp" pathLength="1" style="--t:.1" stroke="#6b4320" stroke-width="18" stroke-dasharray="2 10" d="M${TX} 506 Q${TX - 14} 330 ${TX} ${TY}"/>${dates}${fr}</g>`;
+    const box = document.getElementById("palmBox"), svg = box.querySelector("svg"), shk = box.querySelector(".shk");
+    let raf = 0, last;
+    box.addEventListener("pointermove", (e) => { last = e; if (raf) return; raf = requestAnimationFrame(() => { raf = 0; const bb = box.getBoundingClientRect(); const w = Math.max(-1, Math.min(1, ((last.clientX - bb.left) / bb.width - .5) * 2)); svg.style.setProperty("--wind", (-w * 5).toFixed(2)); }); }, { passive: true });
+    box.addEventListener("pointerleave", () => svg.style.setProperty("--wind", "0"));
+    box.addEventListener("click", () => {
+      shk.classList.remove("go"); void shk.getBBox(); shk.classList.add("go");
+      const hint = box.querySelector(".tree-hint"); if (hint) hint.remove();
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const bb = box.getBoundingClientRect(), cx = bb.width * .5, cy = bb.height * (180 / 520);
+      for (let k = 0; k < 12; k++) {
+        const d = document.createElement("i"); d.className = "date-drop"; d.style.background = DATES[k % DATES.length];
+        const x0 = cx + (Math.random() - .5) * 60, y0 = cy + (Math.random() - .5) * 24;
+        d.style.left = x0 + "px"; d.style.top = y0 + "px"; box.appendChild(d);
+        const dx = (Math.random() - .5) * 160, dy = bb.height * .95 - y0;
+        d.animate([{ transform: "translate(0,0)", opacity: 1 }, { transform: `translate(${dx}px,${dy}px) rotate(${(Math.random() - .5) * 200}deg)`, opacity: 1, offset: .85 }, { transform: `translate(${dx}px,${dy - 8}px)`, opacity: 0 }], { duration: 900 + Math.random() * 500, easing: "cubic-bezier(.5,0,.9,.6)", delay: k * 60 }).onfinish = () => d.remove();
+      }
+    });
+    palmBuilt = true;
   }
-  apply(root.dataset.look === "bloom" ? "bloom" : "arabesque");
-  btn.addEventListener("click", () => { const next = root.dataset.look === "bloom" ? "arabesque" : "bloom"; try { localStorage.setItem("jm.look", next); } catch (e) {} apply(next); });
+  const LOOKS = { arabesque: { name: "أرابيسك", color: "#f7f0df" }, bloom: { name: "شجرة الزهر", color: "#fff5f8" }, palm: { name: "النخلة", color: "#e2f2f6" } };
+  const menu = document.getElementById("lookMenu");
+  function apply(look) {
+    if (!LOOKS[look]) look = "arabesque";
+    if (look === "arabesque") delete root.dataset.look; else root.dataset.look = look;
+    if (look === "bloom" && !built) buildTree();
+    if (look === "palm" && !palmBuilt) buildPalm();
+    nameEl.textContent = "الشكل";
+    btn.setAttribute("aria-label", "غيّر شكل الموقع، الحالي: " + LOOKS[look].name);
+    menu.querySelectorAll("[data-look]").forEach((b) => b.setAttribute("aria-checked", b.dataset.look === look ? "true" : "false"));
+    const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = LOOKS[look].color;
+  }
+  apply(root.dataset.look || "arabesque");
+  const setMenu = (open) => { menu.hidden = !open; btn.setAttribute("aria-expanded", open ? "true" : "false"); if (open) (menu.querySelector('[aria-checked="true"]') || menu.querySelector("button")).focus(); };
+  btn.addEventListener("click", (e) => { e.stopPropagation(); setMenu(menu.hidden); });
+  menu.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-look]"); if (!b) return;
+    try { localStorage.setItem("jm.look", b.dataset.look); } catch (err) {}
+    apply(b.dataset.look); setMenu(false); btn.focus();
+  });
+  document.addEventListener("click", (e) => { if (!menu.hidden && !e.target.closest(".look-wrap")) setMenu(false); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.hidden) { setMenu(false); btn.focus(); } });
 })();
 </script>
 <script>
@@ -1166,9 +1352,10 @@ window.addEventListener("error", function (e) {
 <script src="q11.js?v=1"></script>
 <script src="icons.js?v=2"></script>
 <script src="screen-data.js?v=1"></script>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 <script src="minigames.js?v=6"></script>
-<script src="online.js?v=13"></script>
+<script src="room-data.js?v=1"></script>
+<script src="online.js?v=15"></script>
 <!-- motion layer: loads last so the games work even if these CDNs are slow -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>

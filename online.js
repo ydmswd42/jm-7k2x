@@ -34,7 +34,7 @@
   function teardown() {
     clearTimers(); stopTick(); teardownNet();
     conns.clear(); isHost = false; R = null; GI = null; V = null;
-    $("#onlineScores").innerHTML = ""; $("#onlineTitle").textContent = "العب من الجوالات";
+    $("#onlineScores").innerHTML = ""; $("#onlineTitle").textContent = "غرفة الجوالات";
   }
 
   /* ---------- entry ---------- */
@@ -45,21 +45,21 @@
     const err = h("p", { class: "err", role: "alert" }, msg || "");
     const getName = () => { const n = name.value.trim(); if (!n) { err.textContent = "اكتب اسمك أول."; name.focus(); return null; } myName = n.slice(0, 16); store.set("oname", myName); return myName; };
     b.append(h("div", { style: "max-width:780px;margin-inline:auto;display:grid;gap:22px" },
-      h("div", {}, h("h2", { class: "big-msg" }, "كل واحد يلعب من جواله"),
-        h("p", { class: "muted", style: "margin-top:6px" }, "واحد يسوي غرفة ويعطي الباقين الرمز. ما يحتاج تسجيل ولا تحميل، بس الكل لازم يكون متصل بالإنترنت.")),
+      h("div", {}, h("h2", { class: "big-msg" }, "غرفة الجوالات"),
+        h("p", { class: "muted", style: "margin-top:6px" }, "واحد منكم يسوي الغرفة، والباقين يدخلون برمزها. ما يحتاج تسجيل ولا تحميل، بس لازم إنترنت.")),
       h("div", { class: "field" }, h("label", { for: "o-name" }, "اسمك"), name),
       h("div", { class: "online-grid" },
-        h("div", { class: "panel" }, h("h3", { style: "font-size:1.4rem" }, "سوّ غرفة"),
-          h("p", { class: "muted", style: "font-size:.92rem" }, "تختار اللعبة والأقسام وتلعب مع الباقين. خل الصفحة مفتوحة عندك لين تخلصون."),
-          h("button", { class: "btn btn-gold", type: "button", onclick: () => { if (getName()) createRoom(err); } }, "سوّ غرفة")),
-        h("div", { class: "panel" }, h("h3", { style: "font-size:1.4rem" }, "ادخل غرفة"),
+        h("div", { class: "panel" }, h("h3", { style: "font-size:1.4rem" }, "أنا اللي بسوي الغرفة"),
+          h("p", { class: "muted", style: "font-size:.92rem" }, "أنت تختار الألعاب والأقسام، وتلعب معهم. خل الصفحة مفتوحة عندك لين تخلصون."),
+          h("button", { class: "btn btn-gold", type: "button", onclick: () => { if (getName()) createRoom(err); } }, "سوّ غرفة جديدة")),
+        h("div", { class: "panel" }, h("h3", { style: "font-size:1.4rem" }, "عندي رمز غرفة"),
           h("div", { class: "field" }, h("label", { for: "o-code" }, "رمز الغرفة"), codeIn),
           h("button", { class: "btn btn-soft", type: "button", onclick: () => {
             const n = getName(); if (!n) return;
             const c = codeIn.value.trim().toUpperCase();
             if (!/^[A-Z]{4}$/.test(c)) { err.textContent = "الرمز 4 حروف إنجليزية."; codeIn.focus(); return; }
             joinRoom(c, err);
-          } }, "ادخل"))),
+          } }, "ادخل الغرفة"))),
       err));
     if (!name.value) name.focus();
   }
@@ -307,7 +307,7 @@
     if (R.phase === "lobby") syncSides(false);
   }
   const teamOf = (p) => (R.players[p] ? R.players[p].team : -1);
-  const inGame = (t) => t >= 0 && t < R.teamCount;
+  const inGame = (t) => t >= 0 && t < (R || V).teamCount;
   const pname = (p) => (R.players[p] ? R.players[p].name : "");
   const addScore = (t, n) => { if (R.teams[t]) R.gp[t] = (R.gp[t] || 0) + n; };
   function addWin(t) {
@@ -361,11 +361,33 @@
   const MOVE_DEF = { id: "move", name: "تحدي الحركة", c: "var(--coral)" };
   const MOVE_ROUNDS = 5, MOVE_PTS = 100;
   const MOVE_ART = () => `<svg viewBox="0 0 320 150" aria-hidden="true"><circle cx="176" cy="30" r="13" class="f-gold"/><path d="M170 46 L150 88 L176 100 L160 138 M150 88 L122 120 M166 58 L200 74 L222 60 M166 58 L136 66 L118 52" fill="none" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" class="s-muted" style="stroke:var(--coral)"/><path d="M60 128 h50 M58 106 h34 M232 120 h40" stroke-width="6" stroke-linecap="round" class="s-muted"/></svg>`;
-  const OGAMES = [...J.GAMES, MOVE_DEF];
+  /* ألعاب الغرفة الجديدة: تحتاج كل واحد بجواله */
+  const FIB_DEF = { id: "fib", name: "فخ الإجابة", c: "var(--coral)", roomOnly: true, short: "اكتب كذبة مقنعة، وصوّت على الجواب الصح.", desc: "سؤال جوابه غريب. كل واحد يكتب بالسر جواب كذب يقنع الباقين، وبعدين الكل يصوّت على الصح. تاخذ نقاط إذا عرفت الصح، ونقاط أكثر إذا انخدع أحد بكذبتك." };
+  const RANK_DEF = { id: "rank", name: "الترتيب السري", c: "var(--teal)", roomOnly: true, short: "واحد يرتب حسب معيار سري، والباقين يخمنون.", desc: "واحد يطلع له معيار سري مثل «الأغلى»، ويرتب 5 أشياء على كيفه. الباقين يشوفون الترتيب ويخمنون المعيار من 4 خيارات." };
+  const CASE_DEF = { id: "case", name: "قضية جَمعة", c: "var(--sky)", roomOnly: true, short: "قصة غامضة وأدلة. مين المذنب؟", desc: "قصة فيها 4 مشتبهين، والأدلة تنكشف على 3 مراحل. كل واحد يتهم مرة وحدة: كل ما اتهمت بدري وطلعت صح، أخذت نقاط أكثر." };
+  const ROOM_GAMES = [FIB_DEF, RANK_DEF, CASE_DEF];
+  MOVE_DEF.roomOnly = true; MOVE_DEF.short = "أوامر حركية: أول واحد يسويها ياخذ النقطة.";
+  MOVE_DEF.desc = "يطلع أمر مثل «أول واحد يوقف» أو «أول واحد يجيب ملعقة». سووه بأنفسكم، وصاحب الغرفة يحكم مين الأول.";
+  const ROOM_ART = {
+    move: MOVE_ART,
+    fib: () => `<svg viewBox="0 0 320 150" aria-hidden="true"><rect x="70" y="30" width="110" height="56" rx="14" class="f-raised"/><rect x="140" y="64" width="110" height="56" rx="14" class="f-gold"/><path d="M180 86 l-14 18 4 -18z" class="f-raised"/><text x="125" y="66" text-anchor="middle" font-size="26" class="f-muted svg-t">؟</text><text x="195" y="100" text-anchor="middle" font-size="22" class="svg-t" style="fill:var(--gold-ink)">صح</text></svg>`,
+    rank: () => `<svg viewBox="0 0 320 150" aria-hidden="true">${[0, 1, 2, 3].map((i) => `<rect x="${90 + i * 8}" y="${22 + i * 28}" width="${150 - i * 16}" height="20" rx="8" class="${i === 0 ? "f-gold" : "f-raised"}"/><text x="${80}" y="${37 + i * 28}" text-anchor="middle" font-size="15" class="f-muted svg-t">${i + 1}</text>`).join("")}<text x="262" y="66" font-size="40" text-anchor="middle" class="f-gold svg-t">؟</text></svg>`,
+    case: () => `<svg viewBox="0 0 320 150" aria-hidden="true"><circle cx="150" cy="68" r="38" fill="none" stroke-width="10" class="s-muted" style="stroke:var(--gold)"/><path d="M178 96 L222 136" stroke-width="14" stroke-linecap="round" class="s-muted" style="stroke:var(--gold)"/><path d="M134 58 q16 -14 32 0" fill="none" stroke-width="5" stroke-linecap="round" class="s-muted"/><circle cx="150" cy="80" r="5" class="f-muted"/></svg>`
+  };
+  const OGAMES = [...J.GAMES, MOVE_DEF, ...ROOM_GAMES];
   const gameName = (id) => (OGAMES.find((x) => x.id === id) || {}).name || "";
-  const SERIES_GAMES = ["board", "ten", "hex", "bomb", "auction", "ladder", "survive", "pyramid"];
-  // every pickable round of the challenge: "g:<game>" (category games and تحدي الحركة) and "m:<quick challenge>"
-  const chalKeys = () => [...SERIES_GAMES.map((id) => "g:" + id), "g:move", ...window.MINI.LIST.map((x) => "m:" + x.id)];
+  const SERIES_GAMES = ["board", "ten", "hex", "bomb", "ladder", "survive", "pyramid"];
+  // every pickable round of the challenge: "g:<game>" (category games, room games) and "m:<quick challenge>"
+  const chalKeys = () => [...SERIES_GAMES.map((id) => "g:" + id), "g:move", "g:fib", "g:rank", "g:case", ...window.MINI.LIST.map((x) => "m:" + x.id)];
+
+  // الصفحة الرئيسية: بطاقات ألعاب الغرفة، تفتح الغرفة
+  (function renderRoomGames() {
+    const box = $("#roomGamesList"); if (!box) return;
+    [...ROOM_GAMES, MOVE_DEF].forEach((g) => box.append(h("button", { class: "game-card", type: "button", style: `--c:${g.c}`, onclick: () => open() },
+      h("div", { class: "art", html: ROOM_ART[g.id]() }),
+      h("div", { class: "body" }, h("h3", {}, g.name), h("p", {}, g.desc), h("div", { class: "meta" }, h("span", { class: "tag new" }, g.id === "move" ? "حركة" : "جديدة"), h("span", { class: "tag" }, "كل واحد بجواله"))))));
+    const b2 = $("#openOnline2"); if (b2) b2.onclick = () => open();
+  })();
   function startSeries() {
     syncSides(true);
     const players = R.order.filter((p) => R.players[p].on && inGame(R.players[p].team));
@@ -459,7 +481,6 @@
   }
   const matchIn = (list, txt) => { const v = norm(txt); if (!v) return null; return list.find((x) => String(x).split("|").some((al) => { const n = norm(al); return n === v || (v.length >= 3 && n.length >= 3 && (n.includes(v) || v.includes(n))); })) || null; };
   const disp = (x) => String(x || "").split("|")[0];
-  const aucTopics = () => { const src = window.AUC_T || []; const t = shuffle(src.filter((x) => R.cats.includes(x.c))); return t.length >= 3 ? t : shuffle(src); };
   const tenTopics = () => { const t = shuffle(TEN.filter((x) => R.cats.includes(x.c))); return t.length >= 3 ? t : shuffle(TEN); };
 
   /* ---------- game logic (host) ---------- */
@@ -589,31 +610,7 @@
     },
 
 
-    auction() {
-      const topics = aucTopics(); let ti = 0;
-      const g = { id: "auction" }; R.game = g;
-      function round() { const t = topics[ti++ % topics.length]; clearTimers(); Object.assign(g, { topic: t.t, list: t.a, bid: 1, leader: null, turnTeam: null, phase: "bid", found: [], endsAt: null, msg: null, last: null }); }
-      function go() { g.phase = "go"; g.endsAt = Date.now() + 60000; later(60000, lose); broadcast(); }
-      function win() { clearTimers(); g.endsAt = null; addScore(g.leader, g.bid * 100); g.msg = { t: `${R.teams[g.leader].name} ثبتوا ${g.bid}! +${g.bid * 100}`, c: g.leader }; g.phase = "done"; broadcast(); }
-      function lose() { if (g.phase !== "go") return; clearTimers(); g.endsAt = null; for (let i = 0; i < R.teamCount; i++) if (i !== g.leader) addScore(i, g.bid * 50); g.msg = { t: `${R.teams[g.leader].name} ما ثبتوا. كل فريق ثاني ياخذ ${g.bid * 50}`, c: "var(--bad)" }; g.phase = "done"; broadcast(); }
-      round();
-      return {
-        strip(s) { s.max = (s.list || []).length; if (s.phase !== "done") delete s.list; },
-        act(p, a) {
-          const t = teamOf(p);
-          if (a.k === "bid" && g.phase === "bid" && inGame(t) && t !== g.leader) {
-            g.bid = Math.min(g.list.length, g.bid + (a.n === 2 ? 2 : 1)); g.leader = g.turnTeam = t;
-            clearTimers(); g.endsAt = Date.now() + 10000; later(10000, go); broadcast();
-          } else if (a.k === "skip" && g.phase === "bid" && g.leader == null) { round(); broadcast(); }
-          else if (a.k === "guess" && g.phase === "go" && t === g.leader) {
-            const m = matchIn(g.list, String(a.text || "").slice(0, 40));
-            if (m && !g.found.includes(m)) { g.found.push(m); g.last = { text: m, ok: true }; if (g.found.length >= g.bid) return win(); }
-            else g.last = { text: String(a.text || "").slice(0, 40), ok: false, dup: !!m };
-            broadcast();
-          } else if (a.k === "next" && g.phase === "done") { round(); broadcast(); }
-        }
-      };
-    },    ladder() {
+    ladder() {
       const g = { id: "ladder", team: 0, turnTeam: 0, step: 0, phase: "idle", cur: null, msg: null };
       R.game = g;
       const unbanked = () => (g.step > 0 ? STEPS[g.step - 1] : 0);
@@ -790,7 +787,7 @@
     b.append(h("div", { class: "panel", style: "align-items:center;text-align:center;margin-bottom:20px" },
       h("span", { class: "muted", style: "font-weight:600" }, "رمز الغرفة"),
       h("span", { class: "room-code" + (tilesShown === V.code ? "" : " anim"), "aria-label": V.code }, (tilesShown = V.code, null),[...V.code].map((ch, i) => h("i", { style: `--i:${i}` }, ch))),
-      h("p", { class: "muted", style: "font-size:.92rem" }, "الباقين يفتحون الموقع ويضغطون \"العب من الجوالات\" ويكتبون الرمز، أو يفتحون الرابط مباشرة."),
+      h("p", { class: "muted", style: "font-size:.92rem" }, "الباقين يفتحون الموقع، يضغطون «كل واحد بجواله» ويكتبون الرمز. أو أرسل لهم الرابط ويدخلون على طول."),
       copyBtn));
 
     // teams and solo players side by side; everyone is in one or the other
@@ -822,9 +819,10 @@
     const chip = (k, extra) => h("button", { class: "cat-chip", type: "button", "aria-pressed": pick.includes(k) ? "true" : "false", disabled: !own || null, onclick: () => toggle(k) },
       pick.includes(k) && !C.rnd ? h("b", { class: "num cd-ord" }, pick.indexOf(k) + 1) : null, keyName(k), extra ? h("small", { class: "muted" }, extra) : null);
     const group = (label, keys, hint) => h("div", { class: "field" }, h("label", {}, label), hint ? h("span", { class: "cd-hint" }, hint) : null, h("div", { class: "chips" }, keys.map((k) => chip(k[0], k[1]))));
-    const catKeys = ["board", "ten", "hex", "bomb", "auction", "ladder", "survive", "pyramid"].map((id) => ["g:" + id, id === "hex" ? "فريقين بس" : ""]);
+    const catKeys = ["board", "ten", "hex", "bomb", "ladder", "survive", "pyramid"].map((id) => ["g:" + id, id === "hex" ? "فريقين بس" : ""]);
     const miniKeys = window.MINI.LIST.map((m) => ["m:" + m.id]);
-    const usesCats = pick.some((k) => k.startsWith("g:") && k !== "g:move");
+    const NOCAT = ["g:move", "g:fib", "g:rank", "g:case"];
+    const usesCats = pick.some((k) => k.startsWith("g:") && !NOCAT.includes(k));
     const noCats = usesCats && !(V.cats || []).length;
     const dice = () => {
       const g = shuffle(catKeys.map((k) => k[0])).slice(0, 3), m = shuffle(miniKeys.map((k) => k[0])).slice(0, 2);
@@ -848,7 +846,7 @@
         h("div", { class: "cd-counts" },
           group("ألعاب الأقسام", catKeys),
           group("تحديات سريعة", miniKeys, "مهارة من الجوال، أفضل لاعب في كل فريق يمثّله"),
-          group("تحدي الحركة", [["g:move", MOVE_ROUNDS + " أوامر"]], "أوامر تسوونها بأنفسكم: أول واحد يوقف، أول واحد يجيب ملعقة...")),
+          group("ألعاب الغرفة", [["g:fib", "كذب واكشف"], ["g:rank", "خمّن المعيار"], ["g:case", "لغز"], ["g:move", MOVE_ROUNDS + " أوامر"]], "تحتاج كل واحد بجواله، وما تحتاج أقسام")),
         order,
         h("div", { class: "cd-cats" + (usesCats ? "" : " off") },
           h("h4", { class: "cd-sub" }, "الأقسام"),
@@ -857,21 +855,23 @@
         own ? h("button", { class: "btn btn-gold cd-go", type: "button", disabled: (!pick.length || noCats) || null, onclick: () => send({ k: "series" }) }, !pick.length ? "اختار جولة وحدة على الأقل" : noCats ? "اختار قسم واحد على الأقل" : "ابدأ التحدي (" + pick.length + " جولات)")
           : h("div", { class: "notice" }, "استنوا " + V.players[V.owner].name + " يبدأ التحدي أو يختار لعبة.")),
       h("div", { class: "cd-dunes", html: DUNES })));
-    if (!own) return;
-    const seg = (label, val, opts, fn) => h("div", { class: "field" }, h("label", {}, label), h("div", { class: "chips" }, opts.map(([v, t]) => h("button", { class: "cat-chip", type: "button", "aria-pressed": v === val ? "true" : "false", onclick: () => fn(v) }, t))));
+    // الكل يشوف الإعدادات والألعاب، وصاحب الغرفة بس يقدر يغيّر
+    const seg = (label, val, opts, fn) => h("div", { class: "field" }, h("label", {}, label), h("div", { class: "chips" }, opts.map(([v, t]) => h("button", { class: "cat-chip", type: "button", "aria-pressed": v === val ? "true" : "false", disabled: !own || null, onclick: () => fn(v) }, t))));
     b.append(h("div", { class: "online-grid", style: "margin-bottom:24px" },
       h("div", { class: "panel" }, h("h3", { style: "font-size:1.4rem" }, "إعدادات الغرفة"),
         seg("عدد الفرق", V.groups, [[1, "1"], [2, "2"], [3, "3"], [4, "4"]], (n) => send({ k: "teams", n })),
-        h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => send({ k: "reset" }) }, "صفّر الفوز")),
+        own ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => send({ k: "reset" }) }, "صفّر الفوز") : null),
       h("div", { class: "panel" }, h("h3", { style: "font-size:1.4rem" }, "القنبلة"),
         seg("المدة", V.bomb.dur, [["short", "قصيرة"], ["mid", "متوسطة"], ["long", "طويلة"]], (v) => send({ k: "bombcfg", v: { dur: v } })),
         seg("الجولات", V.bomb.rounds, [[3, "3"], [5, "5"], [10, "10"]], (v) => send({ k: "bombcfg", v: { rounds: v } })),
         seg("اللي تنفجر عنده", V.bomb.elim, [[false, "يكمل"], [true, "يطلع"]], (v) => send({ k: "bombcfg", v: { elim: v } })))));
     const games = h("div", { class: "games" });
     const SUITS = [["♠", "#1f3a2c"], ["♥", "#a07a2c"], ["♦", "#a07a2c"], ["♣", "#1f3a2c"]];
-    OGAMES.forEach((g, i) => games.append(h("button", { class: "game-card", type: "button", "data-s": SUITS[i % 4][0], style: `--c:${g.c};--suit:${SUITS[i % 4][1]}`, onclick: () => send({ k: "start", id: g.id }) },
-      h("div", { class: "art", html: g.id === "move" ? MOVE_ART() : J.ART[g.id]() }), h("div", { class: "body" }, h("h3", {}, g.name), h("p", {}, "ابدأ اللعبة لكل اللي في الغرفة")))));
-    b.append(h("h2", { style: "font-size:1.8rem;margin-bottom:14px" }, "اختر اللعبة"), games);
+    OGAMES.forEach((g, i) => games.append(h("button", { class: "game-card" + (own ? "" : " ro"), type: "button", "data-s": SUITS[i % 4][0], style: `--c:${g.c};--suit:${SUITS[i % 4][1]}`, disabled: !own || null, onclick: () => send({ k: "start", id: g.id }) },
+      h("div", { class: "art", html: ROOM_ART[g.id] ? ROOM_ART[g.id]() : J.ART[g.id]() }), h("div", { class: "body" }, h("h3", {}, g.name), h("p", {}, g.short || (own ? "اضغط وتبدأ اللعبة للكل" : "")),
+        g.roomOnly ? h("div", { class: "meta" }, h("span", { class: "tag new" }, "جديدة")) : null))));
+    b.append(h("h2", { style: "font-size:1.8rem;margin-bottom:6px" }, own ? "أو اختار لعبة وحدة" : "الألعاب"),
+      h("p", { class: "muted", style: "margin-bottom:14px" }, own ? "تبدأ على طول لكل اللي في الغرفة." : "صاحب الغرفة يختار وحدة منها، وتبدأ عندكم تلقائياً."), games);
   }
 
   // the overall board: wins (or challenge wins) per side, most first
@@ -1034,43 +1034,7 @@
     },
 
 
-    auction(b, g) {
-      const mt = myTeam();
-      b.append(h("p", { class: "muted", style: "font-weight:600" }, "الموضوع"), h("h2", { class: "ten-topic" }, g.topic));
-      if (g.phase === "bid") {
-        const can = mt >= 0 && mt < V.teamCount && mt !== g.leader;
-        b.append(h("div", { class: "auction-layout" },
-          h("div", { class: "panel", style: "align-items:center;text-align:center" },
-            h("span", { class: "muted", style: "font-weight:600" }, "أعلى مزايدة"),
-            h("span", { class: "big-num num" }, g.leader == null ? "—" : g.bid),
-            h("span", { style: "font-weight:700;font-size:1.15rem" }, g.leader == null ? "محد زايد للحين" : tName(g.leader) + " يقولون يقدرون يذكرون " + g.bid),
-            g.leader != null ? h("span", { class: "muted" }, "يرسى بعد ", leftEl(g.left), " ثانية إذا محد زايد") : null,
-            h("span", { class: "muted", style: "font-size:.85rem" }, "الحد الأعلى " + g.max)),
-          h("div", { class: "panel" },
-            can ? h("div", { class: "q-row" },
-              h("button", { class: "btn btn-gold", type: "button", disabled: g.bid >= g.max && g.leader != null || null, onclick: () => send({ k: "bid", n: 1 }) }, "زايد " + Math.min(g.max, g.bid + 1)),
-              h("button", { class: "btn btn-soft", type: "button", disabled: g.bid + 1 >= g.max || null, onclick: () => send({ k: "bid", n: 2 }) }, "+2"))
-              : h("p", { class: "muted" }, mt === g.leader ? "أنتم الأعلى. استنوا لين يرسى." : "تتفرج على المزايدة."),
-            g.leader == null ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => send({ k: "skip" }) }, "موضوع ثاني") : null,
-            h("p", { class: "muted", style: "font-size:.85rem" }, "اللي يرسى عليه عنده دقيقة يكتب العدد. ينجح: العدد × 100. يفشل: كل فريق ثاني ياخذ العدد × 50."))));
-      } else if (g.phase === "go") {
-        const mine = mt === g.leader;
-        b.append(h("div", { class: "auction-layout" },
-          h("div", { class: "panel", style: "align-items:center;text-align:center" }, pill(g.leader, "يكتبون الحين: "),
-            h("span", { class: "big-num num" }, leftEl(g.left)),
-            h("div", { class: "counter" }, h("b", { class: "num" }, g.found.length), h("span", { class: "num" }, "/ " + g.bid))),
-          h("div", { class: "panel" },
-            mine ? guessForm("اكتب إجابة") : h("p", { class: "muted" }, tName(g.leader) + " يكتبون..."),
-            g.last ? h("p", { class: "feed " + (g.last.ok ? "ok" : "bad") }, disp(g.last.text) + (g.last.ok ? " ✓" : g.last.dup ? " (مكررة)" : " ✕")) : null,
-            h("div", { class: "chips" }, g.found.map((f) => h("span", { class: "tag new", style: `--c:${tc(g.leader)}` }, disp(f)))))));
-      } else {
-        b.append(h("div", { class: "panel", style: "max-width:680px" },
-          h("div", { class: "notice", style: `--c:${typeof g.msg.c === "number" ? tc(g.msg.c) : g.msg.c}` }, g.msg.t),
-          g.list ? h("p", { class: "muted" }, "إجابات القائمة: " + g.list.map(disp).join("، ")) : null,
-          h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "next" }) }, "الموضوع التالي")));
-      }
-      b.append(ownerBar());
-    },    ladder(b, g) {
+    ladder(b, g) {
       const mine = myTeam() === g.team, unb = g.step > 0 ? STEPS[g.step - 1] : 0;
       const ladder = h("div", { class: "ladder", style: `--c:${tc(g.team)}` });
       STEPS.forEach((v, i) => ladder.append(h("div", { class: "rung" + (i < g.step ? " passed" : "") + (i === g.step && g.phase !== "fell" ? " cur" : "") }, h("span", {}, "الدرجة " + (i + 1)), h("b", { class: "num" }, v))));
@@ -1344,6 +1308,273 @@
         h("h2", { class: "big-msg", style: "margin:0" + (w ? `;color:${tc(w.t)}` : "") }, w ? w.name + " سواها أول!" : "محد ياخذ هالجولة"),
         w ? h("p", { style: "font-weight:700" }, "+" + MOVE_PTS + " لـ" + tName(w.t)) : null,
         isOwner() ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "mvnext" }) }, last ? "شوف النتيجة" : "الجولة الجاية") : h("p", { class: "muted" }, "صاحب الغرفة يبدأ الجولة الجاية.")));
+    }
+    b.append(wrap, ownerBar());
+  };
+
+  /* ================= ألعاب الغرفة الجديدة ================= */
+  const roomPlayers = () => R.order.filter((p) => R.players[p].on && inGame(R.players[p].team));
+  const pidCode = (p) => [...String(p)].reduce((s, ch) => s + ch.charCodeAt(0), 0);
+  const introPanel = (def, rules, btnTxt, k) => h("div", { class: "panel", style: "text-align:center;align-items:center" },
+    h("div", { class: "art", style: "width:min(260px,70vw)", html: ROOM_ART[def.id]() }),
+    h("h2", { class: "big-msg", style: "margin:0" }, def.name),
+    ...rules.map((r) => h("p", { style: "margin:0;max-width:34em" }, r)),
+    isOwner() ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k }) }, btnTxt) : h("p", { class: "muted" }, "استنوا صاحب الغرفة يبدأ."));
+  const nameChips = (list, okSet) => h("div", { class: "rg-done" }, list.map((p) => h("span", { class: okSet && okSet.has(p) ? "ok" : "" }, (V.players[p] || {}).name || "")));
+  const timerLine = (txt, left) => h("p", { class: "muted", style: "margin:0;font-weight:700" }, txt, left != null ? h("span", {}, " · باقي ", leftEl(left), " ثانية") : null);
+
+  /* ---------- فخ الإجابة ---------- */
+  const FIB_ROUNDS = 5, FIB_WRITE = 60000, FIB_VOTE = 30000;
+  MAKERS.fib = function () {
+    const g = { id: "fib", stage: "intro", round: 0, total: FIB_ROUNDS, q: null, wrote: [], voted: [], opts: null, reveal: null, bad: {}, endsAt: null, turnTeam: null };
+    R.game = g;
+    let pool = shuffle((window.FIB || []).slice()), cur = null, fakes = {}, votes = {}, full = [];
+    const truthHit = (txt) => cur.a.split("|").some((al) => norm(al) === norm(txt));
+    function round() {
+      clearTimers();
+      if (!pool.length) pool = shuffle(window.FIB.slice());
+      cur = pool.pop(); fakes = {}; votes = {}; full = [];
+      g.round++; g.q = cur.q; g.wrote = []; g.voted = []; g.opts = null; g.reveal = null; g.bad = {};
+      g.stage = "write"; g.endsAt = Date.now() + FIB_WRITE; later(FIB_WRITE, toVote); broadcast();
+    }
+    function toVote() {
+      if (g.stage !== "write") return; clearTimers();
+      const seen = new Map();
+      Object.entries(fakes).forEach(([p, t]) => { const k = norm(t); if (!seen.has(k)) seen.set(k, { t, by: [] }); seen.get(k).by.push(p); });
+      full = [...seen.values()].map((o) => ({ t: o.t, by: o.by, truth: false }));
+      let di = 0;
+      while (full.length < 3 && di < cur.d.length) { const t = cur.d[di++]; if (!seen.has(norm(t))) full.push({ t, by: [], truth: false }); }
+      full.push({ t: cur.a.split("|")[0], by: [], truth: true });
+      full = shuffle(full);
+      g.opts = full.map((o) => o.t); g.stage = "vote"; g.endsAt = Date.now() + FIB_VOTE; later(FIB_VOTE, reveal); broadcast();
+    }
+    function reveal() {
+      if (g.stage !== "vote") return; clearTimers();
+      const rows = full.map((o) => ({ t: o.t, truth: o.truth, by: o.by.map(pname), votes: [] }));
+      Object.entries(votes).forEach(([p, i]) => {
+        const o = full[i]; if (!o) return;
+        rows[i].votes.push(pname(p));
+        const t = teamOf(p);
+        if (o.truth) addScore(t, 100);
+        else o.by.forEach((f) => { const ft = teamOf(f); if (ft !== t && inGame(ft)) addScore(ft, 50); });
+      });
+      g.reveal = rows; g.stage = "reveal"; g.endsAt = null; broadcast();
+    }
+    return {
+      act(p, a) {
+        const owner = p === R.owner, t = teamOf(p);
+        if (a.k === "fbnext" && owner && (g.stage === "intro" || g.stage === "reveal")) { if (g.round >= g.total) finish(); else round(); }
+        else if (a.k === "fbwrite" && g.stage === "write" && inGame(t)) {
+          const txt = String(a.text || "").trim().slice(0, 40); if (!txt) return;
+          if (truthHit(txt)) { g.bad[p] = 1; broadcast(); return; }
+          delete g.bad[p]; fakes[p] = txt; if (!g.wrote.includes(p)) g.wrote.push(p);
+          if (roomPlayers().every((x) => fakes[x])) toVote(); else broadcast();
+        } else if (a.k === "fbvote" && g.stage === "vote" && inGame(t) && typeof a.i === "number" && full[a.i] && !full[a.i].by.includes(p) && votes[p] === undefined) {
+          votes[p] = a.i; g.voted.push(p);
+          if (roomPlayers().every((x) => votes[x] !== undefined)) reveal(); else broadcast();
+        } else if (a.k === "fbskip" && owner) { if (g.stage === "write") toVote(); else if (g.stage === "vote") reveal(); }
+      }
+    };
+  };
+  let fibMine = { r: -1, t: "" }, fibVote = { r: -1, i: null };
+  VIEWS.fib = function (b, g) {
+    const wrap = h("div", { class: "rg-wrap" }), amIn = inGame(myTeam()), rk = V.code + g.round;
+    const head = "الجولة " + g.round + " من " + g.total;
+    if (g.stage === "intro") {
+      wrap.append(introPanel(FIB_DEF, ["يطلع سؤال جوابه غريب. كل واحد يكتب بالسر جواب كذب يقنع الباقين.", "بعدين تطلع كل الأجوبة مع الصح، والكل يصوّت على اللي يظنه الصح.", "تعرف الصح: +100 لفريقك. أحد ينخدع بكذبتك: +50 لكل واحد انخدع."], "ابدأ الجولة الأولى", "fbnext"));
+    } else if (g.stage === "write") {
+      const mine = fibMine.r === rk ? fibMine.t : "";
+      const inp = h("input", { class: "input", id: "fb-in", placeholder: "اكتب جواب كذب مقنع", autocomplete: "off", maxlength: "40" });
+      const panel = h("div", { class: "panel" }, timerLine(head, g.left), h("p", { class: "rg-q" }, g.q));
+      if (amIn) {
+        panel.append(h("form", { class: "field", onsubmit: (e) => { e.preventDefault(); const v = inp.value.trim(); if (!v) return; fibMine = { r: rk, t: v }; send({ k: "fbwrite", text: v }); inp.value = ""; } },
+          h("label", { for: "fb-in" }, mine && g.wrote.includes(pid) ? "تقدر تغيّر كذبتك" : "كذبتك (محد يشوفها غيرك)"),
+          h("div", { class: "q-row", style: "flex-wrap:nowrap" }, inp, h("button", { class: "btn btn-gold", type: "submit" }, "أرسل"))));
+        if (g.bad[pid]) panel.append(h("p", { class: "feed bad" }, "هذا هو الجواب الصح أو قريب منه! اكتب كذبة ثانية."));
+        else if (mine && g.wrote.includes(pid)) panel.append(h("p", { class: "feed ok" }, "وصلت كذبتك: «" + mine + "»"));
+      } else panel.append(h("p", { class: "muted" }, "تتفرج على هالجولة."));
+      panel.append(h("p", { class: "muted", style: "margin:0" }, "كتبوا: " + g.wrote.length + " من " + V.order.filter((p) => V.players[p].on && inGame(V.players[p].team)).length), nameChips(g.wrote));
+      wrap.append(panel);
+      if (isOwner()) wrap.append(h("button", { class: "btn btn-soft btn-sm", type: "button", style: "justify-self:start", onclick: () => send({ k: "fbskip" }) }, "كفاية، روحوا للتصويت"));
+    } else if (g.stage === "vote") {
+      const myV = fibVote.r === rk ? fibVote.i : null, voted = g.voted.includes(pid), mine = fibMine.r === rk ? norm(fibMine.t) : "";
+      const panel = h("div", { class: "panel" }, timerLine(head + " · وش الجواب الصح؟", g.left), h("p", { class: "rg-q" }, g.q));
+      panel.append(h("div", { class: "rg-opts" }, g.opts.map((t, i) => {
+        const own = mine && norm(t) === mine;
+        return h("button", { class: "rg-opt", type: "button", "aria-pressed": myV === i ? "true" : "false", disabled: !amIn || voted || own || null, onclick: () => { fibVote = { r: rk, i }; send({ k: "fbvote", i }); } },
+          t, own ? h("span", { class: "who" }, "كذبتك") : null);
+      })));
+      panel.append(h("p", { class: "muted", style: "margin:0" }, voted ? "وصل صوتك. استنوا الباقين." : amIn ? "اختار الجواب اللي تظنه الصح." : "تتفرج على التصويت."), nameChips(g.voted));
+      wrap.append(panel);
+      if (isOwner()) wrap.append(h("button", { class: "btn btn-soft btn-sm", type: "button", style: "justify-self:start", onclick: () => send({ k: "fbskip" }) }, "اكشف الجواب"));
+    } else if (g.stage === "reveal") {
+      const last = g.round >= g.total;
+      wrap.append(h("div", { class: "panel" }, h("p", { class: "rg-head" }, head + " · الحقيقة"), h("p", { class: "rg-q" }, g.q),
+        h("div", { class: "rg-opts" }, g.reveal.map((o) => h("div", { class: "rg-opt" + (o.truth ? " truth" : "") },
+          h("span", {}, (o.truth ? "✓ " : "") + o.t),
+          h("span", { class: "who" }, o.truth ? "الجواب الصح" : o.by.length ? "كذبة " + o.by.join(" و") : "جواب من الموقع",
+            o.votes.length ? h("span", { style: "display:block" }, "صوّت له: " + o.votes.join("، ")) : null)))),
+        h("p", { class: "muted", style: "margin:0" }, "عرفت الصح: +100 · كل واحد انخدع بكذبتك: +50"),
+        isOwner() ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "fbnext" }) }, last ? "شوف النتيجة" : "السؤال الجاي") : h("p", { class: "muted" }, "صاحب الغرفة يبدأ الجولة الجاية.")));
+    }
+    b.append(wrap, ownerBar());
+  };
+
+  /* ---------- الترتيب السري ---------- */
+  MAKERS.rank = function () {
+    const ps = shuffle(roomPlayers());
+    const g = { id: "rank", stage: "intro", round: 0, total: Math.max(3, Math.min(6, ps.length)), ranker: null, items: null, crits: null, sec: null, order: null, guessed: [], reveal: null, endsAt: null, turnTeam: null };
+    R.game = g;
+    let pool = shuffle((window.RANK || []).slice()), secret = 0, guesses = {};
+    function round() {
+      clearTimers();
+      if (!pool.length) pool = shuffle(window.RANK.slice());
+      const set = pool.pop(), live = roomPlayers();
+      g.round++;
+      let rk = ps[(g.round - 1) % ps.length];
+      if (!live.includes(rk)) rk = live[(g.round - 1) % live.length];
+      secret = Math.floor(Math.random() * set.crits.length);
+      Object.assign(g, { ranker: rk, turnTeam: teamOf(rk), items: shuffle(set.items.slice()), crits: set.crits.slice(), order: null, guessed: [], reveal: null });
+      g.sec = (secret + pidCode(rk)) % g.crits.length;   // ما ينقرا إلا عند المرتّب
+      guesses = {};
+      g.stage = "sort"; g.endsAt = Date.now() + 75000;
+      later(75000, () => { if (g.stage === "sort") { g.order = g.items.map((_, i) => i); toGuess(); } });
+      broadcast();
+    }
+    function toGuess() { clearTimers(); g.stage = "guess"; g.endsAt = Date.now() + 30000; later(30000, reveal); broadcast(); }
+    function reveal() {
+      if (g.stage !== "guess") return; clearTimers();
+      const rt = teamOf(g.ranker), right = [];
+      Object.entries(guesses).forEach(([p, i]) => { if (i === secret) { right.push(pname(p)); const t = teamOf(p); addScore(t, 100); if (t !== rt && inGame(rt)) addScore(rt, 50); } });
+      g.reveal = { secret, right, picks: Object.entries(guesses).map(([p, i]) => ({ n: pname(p), i })) };
+      g.stage = "reveal"; g.endsAt = null; broadcast();
+    }
+    return {
+      act(p, a) {
+        const owner = p === R.owner;
+        if (a.k === "rknext" && owner && (g.stage === "intro" || g.stage === "reveal")) { if (g.round >= g.total) finish(); else round(); }
+        else if (a.k === "rkorder" && p === g.ranker && g.stage === "sort" && Array.isArray(a.order) && a.order.length === g.items.length && new Set(a.order).size === g.items.length && a.order.every((i) => Number.isInteger(i) && i >= 0 && i < g.items.length)) { g.order = a.order; toGuess(); }
+        else if (a.k === "rkguess" && g.stage === "guess" && p !== g.ranker && inGame(teamOf(p)) && guesses[p] === undefined && Number.isInteger(a.i) && a.i >= 0 && a.i < g.crits.length) {
+          guesses[p] = a.i; g.guessed.push(p);
+          if (roomPlayers().filter((x) => x !== g.ranker).every((x) => guesses[x] !== undefined)) reveal(); else broadcast();
+        } else if (a.k === "rkskip" && owner) {
+          if (g.stage === "sort") { g.order = g.items.map((_, i) => i); toGuess(); } else if (g.stage === "guess") reveal();
+        }
+      }
+    };
+  };
+  let rkSel = { r: "", list: [] }, rkPick = { r: "", i: null };
+  VIEWS.rank = function (b, g) {
+    const wrap = h("div", { class: "rg-wrap" }), rk = V.code + g.round, meR = g.ranker === pid, rName = g.ranker && V.players[g.ranker] ? V.players[g.ranker].name : "";
+    const head = "الجولة " + g.round + " من " + g.total;
+    const ordered = (order) => h("div", { class: "rg-items" }, order.map((i, k) => h("div", { class: "rg-item" }, h("b", {}, k + 1), g.items[i])));
+    if (g.stage === "intro") {
+      wrap.append(introPanel(RANK_DEF, ["كل جولة واحد منكم يطلع له معيار سري، مثل «الأغلى» أو «الأحب لي»، ويرتب 5 أشياء على كيفه.", "الباقين يشوفون الترتيب ويخمنون المعيار من 4 خيارات.", "خمّنت صح: +100. وفريق المرتّب ياخذ +50 عن كل واحد من الفرق الثانية عرفه."], "ابدأ الجولة الأولى", "rknext"));
+    } else if (g.stage === "sort") {
+      if (meR) {
+        if (rkSel.r !== rk) rkSel = { r: rk, list: [] };
+        const crit = g.crits[((g.sec - pidCode(pid)) % g.crits.length + g.crits.length) % g.crits.length];
+        const left = g.items.map((_, i) => i).filter((i) => !rkSel.list.includes(i));
+        wrap.append(h("div", { class: "panel" }, timerLine(head + " · دورك ترتب", g.left),
+          h("div", { class: "rg-secret" }, "رتّب حسب: ", h("strong", {}, crit), h("span", { class: "muted", style: "display:block;font-weight:500;font-size:.9rem" }, "لا تقوله لأحد! اضغط على الأشياء بالترتيب: الأول هو الأكثر.")),
+          rkSel.list.length ? ordered(rkSel.list) : null,
+          left.length ? h("div", { class: "rg-items" }, left.map((i) => h("button", { class: "rg-item wait", type: "button", onclick: () => { rkSel.list.push(i); render(); } }, h("b", {}, "+"), g.items[i]))) : null,
+          h("div", { class: "q-row" },
+            h("button", { class: "btn btn-gold", type: "button", disabled: left.length ? true : null, onclick: () => send({ k: "rkorder", order: rkSel.list.slice() }) }, left.length ? "رتّب الكل أول (" + left.length + " باقي)" : "أرسل الترتيب"),
+            rkSel.list.length ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => { rkSel.list = []; render(); } }, "من جديد") : null)));
+      } else {
+        wrap.append(h("div", { class: "panel" }, timerLine(head, g.left), h("p", { class: "rg-q" }, rName + " يرتّب الحين بالسر..."),
+          h("div", { class: "rg-items" }, g.items.map((t) => h("div", { class: "rg-item wait" }, h("b", {}, "؟"), t))),
+          h("p", { class: "muted", style: "margin:0" }, "جهزوا أنفسكم: بتخمنون وش المعيار اللي رتّب عليه.")));
+      }
+      if (isOwner() && !meR) wrap.append(h("button", { class: "btn btn-soft btn-sm", type: "button", style: "justify-self:start", onclick: () => send({ k: "rkskip" }) }, "تخطَّ الترتيب"));
+    } else if (g.stage === "guess") {
+      const amIn = inGame(myTeam()) && !meR, mineI = rkPick.r === rk ? rkPick.i : null, done = g.guessed.includes(pid);
+      wrap.append(h("div", { class: "panel" }, timerLine(head + " · ترتيب " + rName, g.left),
+        h("p", { class: "muted", style: "margin:0" }, "الأول هو الأكثر:"), ordered(g.order || []),
+        h("p", { class: "rg-q", style: "font-size:1.4rem" }, "وش المعيار؟"),
+        h("div", { class: "rg-opts" }, g.crits.map((c, i) => h("button", { class: "rg-opt", type: "button", "aria-pressed": mineI === i ? "true" : "false", disabled: !amIn || done || null, onclick: () => { rkPick = { r: rk, i }; send({ k: "rkguess", i }); } }, c))),
+        h("p", { class: "muted", style: "margin:0" }, meR ? "أنت المرتّب. استنى تخميناتهم." : done ? "وصل تخمينك." : amIn ? "اختار المعيار اللي تظنه." : "تتفرج."), nameChips(g.guessed)));
+      if (isOwner()) wrap.append(h("button", { class: "btn btn-soft btn-sm", type: "button", style: "justify-self:start", onclick: () => send({ k: "rkskip" }) }, "اكشف المعيار"));
+    } else if (g.stage === "reveal") {
+      const R2 = g.reveal, last = g.round >= g.total;
+      wrap.append(h("div", { class: "panel" }, h("p", { class: "rg-head" }, head),
+        h("div", { class: "rg-secret" }, rName + " رتّب حسب: ", h("strong", {}, g.crits[R2.secret])),
+        ordered(g.order || []),
+        h("p", { style: "margin:0;font-weight:700" }, R2.right.length ? "عرفوه: " + R2.right.join("، ") : "محد عرفه!"),
+        R2.picks.length ? h("div", { class: "rg-done" }, R2.picks.map((x) => h("span", { class: x.i === R2.secret ? "ok" : "" }, x.n + ": " + g.crits[x.i]))) : null,
+        isOwner() ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "rknext" }) }, last ? "شوف النتيجة" : "الجولة الجاية") : h("p", { class: "muted" }, "صاحب الغرفة يبدأ الجولة الجاية.")));
+    }
+    b.append(wrap, ownerBar());
+  };
+
+  /* ---------- قضية جَمعة ---------- */
+  const CASE_PTS = [300, 200, 100];
+  MAKERS.case = function () {
+    const all = window.CASES || [];
+    let left = all.map((_, i) => i).filter((i) => !store.get("casesPlayed", []).includes(i));
+    if (!left.length) { left = all.map((_, i) => i); store.set("casesPlayed", []); }
+    const ci = left[Math.floor(Math.random() * left.length)];
+    store.set("casesPlayed", [...store.get("casesPlayed", []), ci]);
+    const C = all[ci];
+    const g = { id: "case", stage: "intro", title: C.title, intro: C.intro, suspects: C.suspects, clues: [], level: 0, accused: [], reveal: null, endsAt: null, turnTeam: null };
+    R.game = g;
+    const acc = {};
+    function reveal() {
+      clearTimers();
+      const rows = Object.entries(acc).map(([p, o]) => { const ok = o.s === C.culprit; if (ok) addScore(teamOf(p), CASE_PTS[o.lv - 1]); return { n: pname(p), s: o.s, lv: o.lv, ok }; });
+      g.reveal = { culprit: C.culprit, why: C.why, rows }; g.stage = "reveal"; broadcast();
+    }
+    return {
+      act(p, a) {
+        const owner = p === R.owner;
+        if (a.k === "csnext" && owner) {
+          if (g.stage === "intro" || (g.stage === "clues" && g.level < C.clues.length)) { g.level++; g.clues = C.clues.slice(0, g.level); g.stage = "clues"; broadcast(); }
+          else if (g.stage === "clues") reveal();
+          else if (g.stage === "reveal") finish();
+        } else if (a.k === "csacc" && g.stage === "clues" && inGame(teamOf(p)) && !acc[p] && Number.isInteger(a.s) && a.s >= 0 && a.s < C.suspects.length) {
+          acc[p] = { s: a.s, lv: g.level }; g.accused.push(p); broadcast();
+        }
+      }
+    };
+  };
+  let caseSel = { k: "", s: null }, caseMine = { k: "", s: null };
+  VIEWS.case = function (b, g) {
+    const wrap = h("div", { class: "rg-wrap" }), ck = V.code + g.title, amIn = inGame(myTeam());
+    if (caseSel.k !== ck) caseSel = { k: ck, s: null };
+    const did = g.accused.includes(pid), mineS = caseMine.k === ck ? caseMine.s : null;
+    const stageBar = h("span", { class: "case-stage", "aria-label": "المرحلة " + g.level + " من 3" }, [1, 2, 3].map((i) => h("i", { class: i <= g.level ? "on" : "" })));
+    const sus = (onPick) => h("div", { class: "case-sus" }, g.suspects.map((s, i) => {
+      let cls = "";
+      if (g.stage === "reveal" && i === g.reveal.culprit) cls = "culprit"; else if (mineS === i || caseSel.s === i) cls = "mine";
+      return h("button", { class: cls, type: "button", disabled: !onPick || null, onclick: onPick ? () => onPick(i) : null }, h("b", {}, s.n), h("small", {}, s.d));
+    }));
+    if (g.stage === "intro") {
+      wrap.append(h("div", { class: "panel" }, h("p", { class: "rg-head" }, "قضية جَمعة"), h("h2", { class: "big-msg", style: "margin:0" }, g.title),
+        h("p", { class: "case-intro" }, g.intro), h("h3", { style: "font-size:1.2rem" }, "المشتبهين"), sus(null),
+        h("p", { class: "muted", style: "margin:0" }, "الأدلة تنكشف على 3 مراحل. تقدر تتهم مرة وحدة بس: لو صح في المرحلة الأولى +300، الثانية +200، الثالثة +100."),
+        isOwner() ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "csnext" }) }, "اكشف أول الأدلة") : h("p", { class: "muted" }, "استنوا صاحب الغرفة يكشف الأدلة.")));
+    } else if (g.stage === "clues") {
+      const clueList = h("ul", { class: "case-clues" });
+      g.clues.forEach((st, si) => st.forEach((c) => clueList.append(h("li", { class: si === g.level - 1 ? "new" : "" }, c))));
+      const canAcc = amIn && !did;
+      const panel = h("div", { class: "panel" }, h("div", { class: "q-row", style: "justify-content:space-between;align-items:center" }, h("p", { class: "rg-head" }, g.title + " · المرحلة " + g.level + " من 3"), stageBar),
+        h("details", {}, h("summary", { class: "muted", style: "cursor:pointer;font-weight:700" }, "القصة"), h("p", { class: "case-intro" }, g.intro)),
+        h("h3", { style: "font-size:1.2rem" }, "الأدلة"), clueList,
+        h("h3", { style: "font-size:1.2rem" }, did ? "اتهامك" : canAcc ? "مين المذنب؟" : "المشتبهين"),
+        sus(canAcc ? (i) => { caseSel.s = i; render(); } : null));
+      if (canAcc && caseSel.s != null) panel.append(h("button", { class: "btn btn-gold", type: "button", onclick: () => { caseMine = { k: ck, s: caseSel.s }; send({ k: "csacc", s: caseSel.s }); } }, "أتهم " + g.suspects[caseSel.s].n + " (+" + CASE_PTS[g.level - 1] + " لو صح)"));
+      panel.append(h("p", { class: "muted", style: "margin:0" }, did ? "اتهمت" + (mineS != null ? " " + g.suspects[mineS].n : "") + ". الحقيقة تنكشف آخر شي." : canAcc ? "تقدر تتهم الحين، أو تستنى أدلة أكثر بس النقاط تقل." : "تتفرج على القضية."),
+        h("p", { class: "muted", style: "margin:0" }, "اتهموا: " + g.accused.length), nameChips(g.accused));
+      wrap.append(panel);
+      if (isOwner()) wrap.append(h("button", { class: "btn btn-soft", type: "button", style: "justify-self:start", onclick: () => send({ k: "csnext" }) }, g.level < 3 ? "اكشف المرحلة " + (g.level + 1) : "اكشف المذنب"));
+    } else if (g.stage === "reveal") {
+      const R2 = g.reveal;
+      wrap.append(h("div", { class: "panel" }, h("p", { class: "rg-head" }, g.title + " · الحقيقة"),
+        h("h2", { class: "big-msg", style: "margin:0" }, "المذنب: " + g.suspects[R2.culprit].n), sus(null),
+        h("p", { class: "case-intro" }, R2.why),
+        R2.rows.length ? h("div", { class: "rg-done" }, R2.rows.map((r) => h("span", { class: r.ok ? "ok" : "" }, r.n + ": " + g.suspects[r.s].n + (r.ok ? " +" + CASE_PTS[r.lv - 1] : "")))) : h("p", { class: "muted" }, "محد اتهم أحد!"),
+        isOwner() ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "csnext" }) }, "شوف النتيجة") : h("p", { class: "muted" }, "صاحب الغرفة يكمل.")));
     }
     b.append(wrap, ownerBar());
   };
