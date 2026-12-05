@@ -987,6 +987,16 @@ html[data-look="palm"] .chal-desert::before { border-color: #d39a2555; }
 .case-stage i { width: 26px; height: 8px; border-radius: 4px; background: var(--line); }
 .case-stage i.on { background: var(--gold); }
 @media (max-width: 560px) { .case-sus { grid-template-columns: 1fr; } }
+/* ركّز معي */
+.st-text{font-size:clamp(1.08rem,2.4vw,1.28rem);line-height:2.05;background:var(--surface,#fffdf7);border:1px solid color-mix(in srgb,var(--gold) 18%,transparent);border-radius:14px;padding:18px 20px;margin:0;text-wrap:pretty}
+.st-text mark{background:color-mix(in srgb,var(--brass,#d39a25) 32%,transparent);color:inherit;border-radius:5px;padding:0 4px;font-weight:700}
+.st-q{display:grid;gap:12px}
+.st-review{display:grid;gap:10px}
+.st-res{display:grid;gap:4px;padding:10px 14px;border-radius:12px;background:color-mix(in srgb,var(--gold) 6%,transparent);border-inline-start:4px solid color-mix(in srgb,var(--gold) 30%,transparent)}
+.st-res.ok{border-inline-start-color:#2e8b57;background:color-mix(in srgb,#2e8b57 9%,transparent)}
+.st-res.bad{border-inline-start-color:#c8553d;background:color-mix(in srgb,#c8553d 8%,transparent)}
+.st-res .muted{font-size:.9rem;font-weight:600}
+.st-ord{margin:0;padding-inline-start:1.4em;font-weight:700;display:grid;gap:2px}
 </style>
 </head>
 <body>
@@ -1063,7 +1073,7 @@ html[data-look="palm"] .chal-desert::before { border-color: #d39a2555; }
               </a>
             </div>
             <div class="hero-facts">
-              <div><b class="num count" data-to="12">12</b><span>لعبة</span></div>
+              <div><b class="num count" data-to="13">13</b><span>لعبة</span></div>
               <div><b class="num count" data-to="14">14</b><span>تحدي سريع</span></div>
               <div><b class="num count" data-to="51">51</b><span>قسم</span></div>
               <div><b class="num count" data-to="2000" data-plus="1">+2000</b><span>سؤال</span></div>
@@ -1352,10 +1362,11 @@ window.addEventListener("error", function (e) {
 <script src="q11.js?v=1"></script>
 <script src="icons.js?v=2"></script>
 <script src="screen-data.js?v=1"></script>
-<script src="app.js?v=14"></script>
+<script src="app.js?v=16"></script>
 <script src="minigames.js?v=6"></script>
 <script src="room-data.js?v=1"></script>
-<script src="online.js?v=15"></script>
+<script src="story-data.js?v=1"></script>
+<script src="online.js?v=17"></script>
 <!-- motion layer: loads last so the games work even if these CDNs are slow -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>

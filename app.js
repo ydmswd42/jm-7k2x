@@ -192,7 +192,7 @@
     const fg = el.querySelector(".fg"), b = el.querySelector("b");
     fg.style.strokeDasharray = C;
     let left = sec, total = sec, id = null;
-    const draw = () => { b.textContent = left; fg.style.strokeDashoffset = C * (1 - left / total); el.classList.toggle("low", left <= 10); };
+    const draw = () => { b.textContent = opts.mm ? Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0") : left; fg.style.strokeDashoffset = C * (1 - left / total); el.classList.toggle("low", left <= 10); };
     draw();
     const api = {
       el,
@@ -257,6 +257,7 @@
     hex: () => { const L = ["ج", "م", "ع", "ة", "ر", "س", "ق", "ل", "ب", "ن", "ف", "ك"]; let s = "", k = 0; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { const cx = 92 + c * 44 + (r % 2 ? 22 : 0), cy = 36 + r * 38; const cls = [1, 5, 6, 7].includes(k) ? "f-sky" : [8, 2].includes(k) ? "f-gold" : "f-raised"; s += `<polygon points="${hexPts(cx, cy, 24)}" class="${cls}"/><text x="${cx}" y="${cy + 7}" text-anchor="middle" class="${cls === "f-raised" ? "f-text" : "f-bg"} svg-t" font-size="18">${L[k++]}</text>`; } return `<svg viewBox="0 0 320 150" aria-hidden="true"><rect x="68" y="6" width="5" height="138" rx="2" class="f-sky"/><rect x="268" y="6" width="5" height="138" rx="2" class="f-sky"/>${s}</svg>`; },
     bomb: () => `<svg viewBox="0 0 320 150" aria-hidden="true"><circle cx="160" cy="86" r="46" class="f-raised"/><circle cx="144" cy="70" r="10" class="f-line"/><rect x="148" y="30" width="24" height="16" rx="3" class="f-line"/><path d="M160 30 C 165 14, 190 10, 200 22" fill="none" stroke-width="4" class="s-muted" stroke-linecap="round"/><circle cx="202" cy="22" r="9" class="f-coral"/><circle cx="202" cy="22" r="4" class="f-gold"/><text x="160" y="98" text-anchor="middle" class="f-coral svg-t" font-size="30">؟</text></svg>`,
     auction: () => `<svg viewBox="0 0 320 150" aria-hidden="true"><g transform="rotate(-28 140 70)"><rect x="96" y="48" width="78" height="34" rx="8" class="f-gold"/><rect x="128" y="80" width="14" height="66" rx="5" class="f-line"/></g><rect x="70" y="124" width="110" height="12" rx="4" class="f-raised"/><text x="238" y="98" text-anchor="middle" class="f-gold svg-t" font-size="72">8</text><text x="238" y="128" text-anchor="middle" class="f-muted" font-size="13">إجابات</text></svg>`,
+    story: () => `<svg viewBox="0 0 320 150" aria-hidden="true"><rect x="40" y="22" width="120" height="106" rx="8" class="f-raised"/><rect x="160" y="22" width="120" height="106" rx="8" class="f-raised"/><path d="M160 22v106" class="f-line" stroke-width="2"/><g class="f-line" stroke-width="3" stroke-linecap="round"><path d="M58 46h84M58 62h70M58 78h84M58 94h56"/></g><circle cx="200" cy="58" r="14" class="f-teal"/><text x="200" y="64" text-anchor="middle" class="f-gold svg-t" font-size="16" fill="#fff">1</text><circle cx="242" cy="58" r="14" class="f-raised" stroke="currentColor" stroke-opacity=".2"/><text x="242" y="64" text-anchor="middle" class="f-gold svg-t" font-size="16">2</text><circle cx="221" cy="98" r="14" class="f-raised" stroke="currentColor" stroke-opacity=".2"/><text x="221" y="104" text-anchor="middle" class="f-gold svg-t" font-size="16">3</text></svg>`,
     ladder: () => { let s = `<rect x="118" y="10" width="8" height="132" rx="3" class="f-line"/><rect x="194" y="10" width="8" height="132" rx="3" class="f-line"/>`; const v = [100, 200, 400, 800, 1600]; v.forEach((n, i) => { const y = 128 - i * 27; const on = i < 3; s += `<rect x="126" y="${y}" width="68" height="9" rx="3" class="${on ? "f-teal" : "f-raised"}"/><text x="214" y="${y + 9}" class="${on ? "f-teal" : "f-muted"} svg-t" font-size="13">${n}</text>`; }); s += `<polygon points="160,24 172,40 148,40" class="f-gold"/>`; return `<svg viewBox="0 0 320 150" aria-hidden="true">${s}</svg>`; }
   };
 
@@ -437,6 +438,7 @@
     { id: "ladder", name: "السلّم", c: "var(--teal)", desc: "كل جواب صح يطلعك درجة ويضاعف نقاطك. تكمل ولا تحفظ؟ الغلط يطيّحك.", tags: ["2-4 فرق"], fresh: true, start: startLadder },
     { id: "survive", name: "البقاء", c: "var(--coral)", desc: "الأسئلة تصعب والوقت يقل. اللي يغلط يطلع، وآخر فريق يظل فيه لاعب يفوز.", tags: ["2-4 فرق", "إقصاء"], fresh: true, start: startSurvive },
     { id: "pyramid", name: "الهرم", c: "var(--sky)", desc: "7 مراحل ووقت واحد للكل. اللي يوصل القمة لحاله يفوز، وإذا وصل أكثر من فريق: مواجهة معادلة.", tags: ["2-4 فرق", "سباق"], fresh: true, start: startPyramid },
+    { id: "story", name: "ركّز معي", c: "var(--sky)", desc: "قصة قصيرة تقرونها في 3 دقائق، بعدها تختفي وتجي 3 أسئلة: تفصيلة، وش اللي ما صار، ورتّب الأحداث.", tags: ["2-4 فرق", "تركيز"], fresh: true, start: startStory },
     { id: "mix", name: "الخلطة", c: "var(--gold)", desc: "أسئلة وتحديات بالتناوب: جولتين أسئلة ثم تحدي سريع، تسع جولات، والأسئلة تصعب كل ما تقدمتوا.", tags: ["2-4 فرق", "أسئلة + تحديات"], fresh: true, start: startMix },
     { id: "mini", name: "تحديات سريعة", c: "var(--teal)", desc: "7 ألعاب مهارة بدون أسئلة: ردة الفعل، الذاكرة، الضغط السريع وغيرها. أفضل فريق ياخذ الجولة.", tags: ["2-4 فرق", "مهارة"], fresh: true, start: () => startMini(null) }
   ];
@@ -956,6 +958,109 @@
     render();
   }
 
+  /* ---------- ركّز معي: قصة ثم 3 أسئلة (مشتركة مع الغرفة) ---------- */
+  const STORY_READ = 180, STORY_PTS = 100, STORY_BONUS = 50;
+  const QK = { mc: "تفصيلة", not: "وش اللي ما صار؟", ord: "رتّب الأحداث" };
+  function storyDeal() {
+    const all = window.STORIES || [];
+    let used = store.get("storiesPlayed", []).filter((i) => i < all.length);
+    if (used.length >= all.length) used = [];
+    const left = all.map((_, i) => i).filter((i) => !used.includes(i)), i = pick(left);
+    store.set("storiesPlayed", [...used, i]);
+    return all[i];
+  }
+  function storyBuild(st) {
+    const mcO = shuffle([st.q.a, ...st.q.w]), notO = shuffle([st.n.n, ...st.n.y]);
+    const idx = shuffle([0, 1, 2, 3]), ordO = idx.map((i) => st.o[i]);
+    return {
+      pub: { t: st.t, g: st.g, s: st.s, hl: st.q.hl, qs: [
+        { k: "mc", q: st.q.q, o: mcO },
+        { k: "not", q: "وش الشي اللي ما صار في القصة؟", o: notO },
+        { k: "ord", q: "رتّب الأحداث مثل ما صارت: اضغط عليها من الأول للآخر", o: ordO }] },
+      key: [mcO.indexOf(st.q.a), notO.indexOf(st.n.n), [0, 1, 2, 3].map((k) => idx.indexOf(k))]
+    };
+  }
+  const storyGrade = (key, a) => [a && a[0] === key[0], a && a[1] === key[1], !!(a && Array.isArray(a[2]) && a[2].length === 4 && a[2].every((v, i) => v === key[2][i]))];
+  const storyPts = (ok) => ok.filter(Boolean).length * STORY_PTS + (ok.every(Boolean) ? STORY_BONUS : 0);
+  function storyText(pub, mark) {
+    const el = h("div", { class: "st-text" });
+    const i = mark && pub.hl ? pub.s.indexOf(pub.hl) : -1;
+    if (i < 0) el.textContent = pub.s; else el.append(pub.s.slice(0, i), h("mark", {}, pub.hl), pub.s.slice(i + pub.hl.length));
+    return el;
+  }
+  // ls = { i, ans:[], ord:[] } يحفظه اللي ينادي عشان ما يضيع مع إعادة الرسم
+  function storyQ(pub, ls, rerender, onDone) {
+    const q = pub.qs[ls.i], box = h("div", { class: "st-q" });
+    box.append(h("p", { class: "rg-head" }, "سؤال " + (ls.i + 1) + " من 3 · " + QK[q.k]), h("p", { class: "rg-q", style: "font-size:1.35rem" }, q.q));
+    const step = (v) => { ls.ans[ls.i] = v; ls.i++; sfx.click(); if (ls.i >= 3) onDone(ls.ans.slice()); else rerender(); };
+    if (q.k !== "ord") box.append(h("div", { class: "rg-opts" }, q.o.map((t, i) => h("button", { class: "rg-opt", type: "button", onclick: () => step(i) }, t))));
+    else {
+      const left = q.o.map((_, i) => i).filter((i) => !ls.ord.includes(i));
+      if (ls.ord.length) box.append(h("div", { class: "rg-items" }, ls.ord.map((i, k) => h("div", { class: "rg-item" }, h("b", {}, k + 1), q.o[i]))));
+      if (left.length) box.append(h("div", { class: "rg-items" }, left.map((i) => h("button", { class: "rg-item wait", type: "button", onclick: () => { ls.ord.push(i); sfx.click(); rerender(); } }, h("b", {}, "+"), q.o[i]))));
+      box.append(h("div", { class: "q-row" },
+        h("button", { class: "btn btn-gold", type: "button", disabled: left.length ? true : null, onclick: () => step(ls.ord.slice()) }, left.length ? "رتّبها كلها (" + left.length + " باقي)" : "تأكيد الترتيب"),
+        ls.ord.length ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => { ls.ord = []; rerender(); } }, "من جديد") : null));
+    }
+    return box;
+  }
+  function storyReview(pub, key, ans) {
+    const ok = ans ? storyGrade(key, ans) : null, wrap = h("div", { class: "st-review" });
+    wrap.append(h("p", { class: "rg-head" }, "القصة مرة ثانية"), storyText(pub, true));
+    pub.qs.forEach((q, n) => {
+      const right = n < 2 ? h("b", {}, q.o[key[n]]) : h("ol", { class: "st-ord" }, key[2].map((i) => h("li", {}, q.o[i])));
+      wrap.append(h("div", { class: "st-res" + (ok ? (ok[n] ? " ok" : " bad") : "") },
+        h("span", { class: "muted" }, (ok ? (ok[n] ? "✓ " : "✕ ") : "") + (q.k === "ord" ? "الترتيب الصحيح" : q.q)), right));
+    });
+    return wrap;
+  }
+
+  function startStory() {
+    G.noTeams = false;
+    const ROUNDS = 2, total = ROUNDS * S.teams.length;
+    const st = { turn: 0, phase: "intro", b: null, ls: null, ans: null };
+    let timer = null;
+    const team = () => st.turn % S.teams.length;
+    function toQ() { if (timer) { timer.stop(); timer = null; } st.phase = "q"; st.ls = { i: 0, ans: [], ord: [] }; render(); }
+    function render() {
+      setTurn(team());
+      const b = body(); b.innerHTML = "";
+      const wrap = h("div", { class: "rg-wrap", style: "max-width:760px;margin-inline:auto" });
+      const head = h("div", { class: "turn-bar" }, turnPill(team()), h("span", { class: "muted", style: "font-weight:600" }, "القصة " + (Math.floor(st.turn / S.teams.length) + 1) + " من " + ROUNDS));
+      wrap.append(head);
+      if (st.phase === "intro") {
+        wrap.append(h("div", { class: "panel", style: "text-align:center;align-items:center" },
+          h("div", { class: "art", style: "width:min(260px,70vw)", html: ART.story() }),
+          h("p", { style: "margin:0;max-width:34em" }, "بتطلع لكم قصة قصيرة، وعندكم 3 دقائق تقرونها. إذا خلصتوا قبل، اضغطوا «جاهزين للأسئلة»."),
+          h("p", { style: "margin:0;max-width:34em" }, "بعدها تختفي القصة وتجيكم 3 أسئلة عنها. كل جواب صح بـ100، والثلاثة صح فوقها +50."),
+          h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: () => { st.b = storyBuild(storyDeal()); st.phase = "read"; render(); } }, "ورّونا القصة")));
+      } else if (st.phase === "read") {
+        timer = makeTimer(STORY_READ, { onEnd: toQ, mm: true });
+        wrap.append(h("div", { class: "panel" },
+          h("div", { class: "q-row split" }, h("div", {}, h("p", { class: "rg-head" }, st.b.pub.g), h("h2", { class: "big-msg", style: "margin:0" }, st.b.pub.t)), timer.el),
+          storyText(st.b.pub, false),
+          h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: toQ }, "جاهزين للأسئلة ←")));
+        timer.start();
+      } else if (st.phase === "q") {
+        wrap.append(h("div", { class: "panel" }, storyQ(st.b.pub, st.ls, render, (a) => {
+          st.ans = a; const ok = storyGrade(st.b.key, a), p = storyPts(ok);
+          if (p) addScore(team(), p);
+          if (p) sfx.good(); else sfx.bad();
+          st.phase = "review"; render();
+        })));
+      } else {
+        const ok = storyGrade(st.b.key, st.ans), p = storyPts(ok), last = st.turn + 1 >= total;
+        wrap.append(h("div", { class: "notice", style: `--c:${tc(team())}` }, `${S.teams[team()].name}: ${ok.filter(Boolean).length} من 3 صح · +${p}` + (ok.every(Boolean) ? " (فيها بونص الثلاثة)" : "")),
+          h("div", { class: "panel" }, storyReview(st.b.pub, st.b.key, st.ans),
+            h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: () => { if (last) showResults(); else { st.turn++; st.phase = "intro"; render(); } } }, last ? "شوف النتيجة" : "الدور على " + S.teams[(st.turn + 1) % S.teams.length].name)));
+      }
+      b.append(wrap);
+      const go = b.querySelector("[data-go]"); if (go) go.focus({ preventScroll: true });
+    }
+    G.cleanup = () => { if (timer) timer.stop(); };
+    render();
+  }
+
   /* ---------- تحديات سريعة (شاشة وحدة): كل فريق يلعب دوره على نفس الجهاز ---------- */
   function startMini(preset) {
     G.noTeams = false; setTurn(null);
@@ -1378,5 +1483,5 @@
   renderSound(); heroHex(); renderTeams(); renderCats(); renderGames(); renderScreens(); renderScores();
 
   /* shared with online.js */
-  window.J = { h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, renderMinis, MIX_PLAN, MIX_PTS, mixLvl, mixTrack, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
+  window.J = { h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, renderMinis, MIX_PLAN, MIX_PTS, mixLvl, mixTrack, storyDeal, storyBuild, storyGrade, storyPts, storyText, storyQ, storyReview, STORY_READ, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
 })();

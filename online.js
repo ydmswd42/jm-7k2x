@@ -378,7 +378,7 @@
   const gameName = (id) => (OGAMES.find((x) => x.id === id) || {}).name || "";
   const SERIES_GAMES = ["board", "ten", "hex", "bomb", "ladder", "survive", "pyramid"];
   // every pickable round of the challenge: "g:<game>" (category games, room games) and "m:<quick challenge>"
-  const chalKeys = () => [...SERIES_GAMES.map((id) => "g:" + id), "g:move", "g:fib", "g:rank", "g:case", ...window.MINI.LIST.map((x) => "m:" + x.id)];
+  const chalKeys = () => [...SERIES_GAMES.map((id) => "g:" + id), "g:move", "g:fib", "g:rank", "g:case", "g:story", ...window.MINI.LIST.map((x) => "m:" + x.id)];
 
   // الصفحة الرئيسية: بطاقات ألعاب الغرفة، تفتح الغرفة
   (function renderRoomGames() {
@@ -821,7 +821,7 @@
     const group = (label, keys, hint) => h("div", { class: "field" }, h("label", {}, label), hint ? h("span", { class: "cd-hint" }, hint) : null, h("div", { class: "chips" }, keys.map((k) => chip(k[0], k[1]))));
     const catKeys = ["board", "ten", "hex", "bomb", "ladder", "survive", "pyramid"].map((id) => ["g:" + id, id === "hex" ? "فريقين بس" : ""]);
     const miniKeys = window.MINI.LIST.map((m) => ["m:" + m.id]);
-    const NOCAT = ["g:move", "g:fib", "g:rank", "g:case"];
+    const NOCAT = ["g:move", "g:fib", "g:rank", "g:case", "g:story"];
     const usesCats = pick.some((k) => k.startsWith("g:") && !NOCAT.includes(k));
     const noCats = usesCats && !(V.cats || []).length;
     const dice = () => {
@@ -846,7 +846,7 @@
         h("div", { class: "cd-counts" },
           group("ألعاب الأقسام", catKeys),
           group("تحديات سريعة", miniKeys, "مهارة من الجوال، أفضل لاعب في كل فريق يمثّله"),
-          group("ألعاب الغرفة", [["g:fib", "كذب واكشف"], ["g:rank", "خمّن المعيار"], ["g:case", "لغز"], ["g:move", MOVE_ROUNDS + " أوامر"]], "تحتاج كل واحد بجواله، وما تحتاج أقسام")),
+          group("ألعاب الغرفة", [["g:fib", "كذب واكشف"], ["g:rank", "خمّن المعيار"], ["g:case", "لغز"], ["g:story", "قصة و3 أسئلة"], ["g:move", MOVE_ROUNDS + " أوامر"]], "تحتاج كل واحد بجواله، وما تحتاج أقسام")),
         order,
         h("div", { class: "cd-cats" + (usesCats ? "" : " off") },
           h("h4", { class: "cd-sub" }, "الأقسام"),
@@ -1316,12 +1316,12 @@
   const roomPlayers = () => R.order.filter((p) => R.players[p].on && inGame(R.players[p].team));
   const pidCode = (p) => [...String(p)].reduce((s, ch) => s + ch.charCodeAt(0), 0);
   const introPanel = (def, rules, btnTxt, k) => h("div", { class: "panel", style: "text-align:center;align-items:center" },
-    h("div", { class: "art", style: "width:min(260px,70vw)", html: ROOM_ART[def.id]() }),
+    h("div", { class: "art", style: "width:min(260px,70vw)", html: (ROOM_ART[def.id] || J.ART[def.id])() }),
     h("h2", { class: "big-msg", style: "margin:0" }, def.name),
     ...rules.map((r) => h("p", { style: "margin:0;max-width:34em" }, r)),
     isOwner() ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k }) }, btnTxt) : h("p", { class: "muted" }, "استنوا صاحب الغرفة يبدأ."));
   const nameChips = (list, okSet) => h("div", { class: "rg-done" }, list.map((p) => h("span", { class: okSet && okSet.has(p) ? "ok" : "" }, (V.players[p] || {}).name || "")));
-  const timerLine = (txt, left) => h("p", { class: "muted", style: "margin:0;font-weight:700" }, txt, left != null ? h("span", {}, " · باقي ", leftEl(left), " ثانية") : null);
+  const timerLine = (txt, left, mm) => h("p", { class: "muted", style: "margin:0;font-weight:700" }, txt, left != null ? h("span", {}, " · باقي ", leftEl(left, mm), mm ? "" : " ثانية") : null);
 
   /* ---------- فخ الإجابة ---------- */
   const FIB_ROUNDS = 5, FIB_WRITE = 60000, FIB_VOTE = 30000;
@@ -1575,6 +1575,83 @@
         h("p", { class: "case-intro" }, R2.why),
         R2.rows.length ? h("div", { class: "rg-done" }, R2.rows.map((r) => h("span", { class: r.ok ? "ok" : "" }, r.n + ": " + g.suspects[r.s].n + (r.ok ? " +" + CASE_PTS[r.lv - 1] : "")))) : h("p", { class: "muted" }, "محد اتهم أحد!"),
         isOwner() ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "csnext" }) }, "شوف النتيجة") : h("p", { class: "muted" }, "صاحب الغرفة يكمل.")));
+    }
+    b.append(wrap, ownerBar());
+  };
+
+  /* ---------- ركّز معي ---------- */
+  const ST_READ = J.STORY_READ * 1000, ST_ANS = 90000, ST_ROUNDS = 3;
+  MAKERS.story = function () {
+    const g = { id: "story", stage: "intro", round: 0, total: ST_ROUNDS, pub: null, ready: [], done: [], reveal: null, endsAt: null, turnTeam: null };
+    R.game = g;
+    let key = null, ans = {};
+    function round() {
+      clearTimers();
+      const b = J.storyBuild(J.storyDeal()); key = b.key; ans = {};
+      g.round++; Object.assign(g, { pub: b.pub, ready: [], done: [], reveal: null, stage: "play", endsAt: Date.now() + ST_READ + ST_ANS });
+      later(ST_READ + ST_ANS, reveal); broadcast();
+    }
+    function reveal() {
+      if (g.stage !== "play") return; clearTimers();
+      const rows = roomPlayers().map((p) => {
+        const ok = J.storyGrade(key, ans[p]), pts = ans[p] ? J.storyPts(ok) : 0;
+        if (pts) addScore(teamOf(p), pts);
+        return { p, n: pname(p), ok, pts, did: !!ans[p] };
+      });
+      g.reveal = { key, rows, ans }; g.stage = "review"; g.endsAt = null; broadcast();
+    }
+    return {
+      act(p, a) {
+        const owner = p === R.owner, inT = inGame(teamOf(p));
+        if (a.k === "stnext" && owner && (g.stage === "intro" || g.stage === "review")) { if (g.round >= g.total) finish(); else round(); }
+        else if (a.k === "stready" && g.stage === "play" && inT && !g.ready.includes(p)) { g.ready.push(p); broadcast(); }
+        else if (a.k === "stans" && g.stage === "play" && inT && !ans[p] && Array.isArray(a.a) && a.a.length === 3) {
+          ans[p] = [a.a[0], a.a[1], Array.isArray(a.a[2]) ? a.a[2].slice(0, 4) : null];
+          if (!g.ready.includes(p)) g.ready.push(p);
+          g.done.push(p);
+          if (roomPlayers().every((x) => ans[x])) reveal(); else broadcast();
+        } else if (a.k === "stskip" && owner && g.stage === "play") reveal();
+      }
+    };
+  };
+  let stLocal = { k: "", q: false, sent: false, ls: null, tm: 0 };
+  VIEWS.story = function (b, g) {
+    const wrap = h("div", { class: "rg-wrap" }), amIn = inGame(myTeam()), rk = V.code + g.round;
+    const head = "القصة " + g.round + " من " + g.total;
+    if (stLocal.k !== rk) { clearTimeout(stLocal.tm); stLocal = { k: rk, q: false, sent: false, ls: { i: 0, ans: [], ord: [] }, tm: 0 }; }
+    const chips = () => h("div", { class: "rg-done" }, V.order.filter((p) => V.players[p].on && inGame(V.players[p].team)).map((p) =>
+      h("span", { class: g.done.includes(p) ? "ok" : "" }, V.players[p].name + (g.done.includes(p) ? " ✓" : g.ready.includes(p) ? " · يجاوب" : " · يقرأ"))));
+    if (g.stage === "intro") {
+      wrap.append(introPanel({ id: "story", name: "ركّز معي" }, ["كل جولة تطلع قصة قصيرة، وعندكم 3 دقائق تقرونها. اللي يخلص قبل يقدر يروح للأسئلة على طول.", "بعدها تختفي القصة وتجي 3 أسئلة: تفصيلة، وش اللي ما صار، ورتّب الأحداث.", "كل جواب صح +100، والثلاثة صح +50 زيادة. " + ST_ROUNDS + " قصص."], "ورّونا أول قصة", "stnext"));
+    } else if (g.stage === "play") {
+      const forced = g.left <= ST_ANS, done = stLocal.sent || g.done.includes(pid);
+      const panel = h("div", { class: "panel" });
+      if (amIn && !done && !stLocal.q && !forced) {
+        clearTimeout(stLocal.tm); stLocal.tm = setTimeout(render, Math.max(0, g.left - ST_ANS) + 60);
+        panel.append(timerLine(head + " · وقت القراءة", g.left - ST_ANS, true),
+          h("div", {}, h("p", { class: "rg-head" }, g.pub.g), h("h2", { class: "big-msg", style: "margin:0" }, g.pub.t)),
+          J.storyText(g.pub, false),
+          h("button", { class: "btn btn-gold", type: "button", onclick: () => { stLocal.q = true; send({ k: "stready" }); render(); } }, "خلصت، ودّني للأسئلة ←"),
+          h("p", { class: "muted", style: "margin:0" }, "أول ما تروح للأسئلة ما تقدر ترجع للقصة."));
+      } else if (amIn && !done) {
+        if (!stLocal.q) { stLocal.q = true; send({ k: "stready" }); }
+        panel.append(timerLine(head + " · الأسئلة", g.left, true),
+          J.storyQ(g.pub, stLocal.ls, render, (a) => { stLocal.sent = true; send({ k: "stans", a }); render(); }));
+      } else {
+        panel.append(timerLine(head, g.left, true), h("p", { class: "rg-q", style: "font-size:1.4rem" }, amIn ? "وصلت إجاباتك. استنوا الباقين." : "تتفرج على هالقصة."));
+        if (!amIn) panel.append(J.storyText(g.pub, false));
+      }
+      panel.append(chips());
+      wrap.append(panel);
+      if (isOwner()) wrap.append(h("button", { class: "btn btn-soft btn-sm", type: "button", style: "justify-self:start", onclick: () => send({ k: "stskip" }) }, "كفاية، اكشفوا الأجوبة"));
+    } else if (g.stage === "review") {
+      const R2 = g.reveal, last = g.round >= g.total, mine = R2.ans[pid] || null;
+      const myRow = R2.rows.find((r) => r.p === pid);
+      wrap.append(h("div", { class: "panel" }, h("p", { class: "rg-head" }, head + " · الأجوبة"),
+        myRow ? h("p", { class: "big-msg", style: "margin:0;font-size:1.5rem" }, myRow.did ? (myRow.ok.filter(Boolean).length + " من 3 صح · +" + myRow.pts) : "ما لحقت تجاوب") : null,
+        J.storyReview(g.pub, R2.key, mine),
+        h("div", { class: "rg-done" }, R2.rows.map((r) => h("span", { class: r.pts ? "ok" : "" }, r.n + ": " + (r.did ? r.ok.map((x) => (x ? "✓" : "✕")).join("") + " +" + r.pts : "ما جاوب")))),
+        isOwner() ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "stnext" }) }, last ? "شوف النتيجة" : "القصة الجاية") : h("p", { class: "muted" }, "صاحب الغرفة يبدأ القصة الجاية.")));
     }
     b.append(wrap, ownerBar());
   };
