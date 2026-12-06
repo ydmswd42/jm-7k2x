@@ -439,6 +439,7 @@
     { id: "survive", name: "البقاء", c: "var(--coral)", desc: "الأسئلة تصعب والوقت يقل. اللي يغلط يطلع، وآخر فريق يظل فيه لاعب يفوز.", tags: ["2-4 فرق", "إقصاء"], fresh: true, start: startSurvive },
     { id: "pyramid", name: "الهرم", c: "var(--sky)", desc: "7 مراحل ووقت واحد للكل. اللي يوصل القمة لحاله يفوز، وإذا وصل أكثر من فريق: مواجهة معادلة.", tags: ["2-4 فرق", "سباق"], fresh: true, start: startPyramid },
     { id: "story", name: "ركّز معي", c: "var(--sky)", desc: "قصة قصيرة تقرونها في 3 دقائق، بعدها تختفي وتجي 3 أسئلة: تفصيلة، وش اللي ما صار، ورتّب الأحداث.", tags: ["2-4 فرق", "تركيز"], fresh: true, start: startStory },
+    { id: "map", name: "سيطر على الخريطة", c: "var(--coral)", desc: "جزيرة فيها 12 منطقة. كل فوز بتحدي يعطيكم منطقة، وتقدرون تهاجمون أرض الخصم. فيها عاصمة وقلاع وكنز.", tags: ["2-4 فرق", "استراتيجية", "صعبة"], fresh: true, start: () => startMap() },
     { id: "mix", name: "الخلطة", c: "var(--gold)", desc: "أسئلة وتحديات بالتناوب: جولتين أسئلة ثم تحدي سريع، تسع جولات، والأسئلة تصعب كل ما تقدمتوا.", tags: ["2-4 فرق", "أسئلة + تحديات"], fresh: true, start: startMix },
     { id: "mini", name: "تحديات سريعة", c: "var(--teal)", desc: "7 ألعاب مهارة بدون أسئلة: ردة الفعل، الذاكرة، الضغط السريع وغيرها. أفضل فريق ياخذ الجولة.", tags: ["2-4 فرق", "مهارة"], fresh: true, start: () => startMini(null) }
   ];
@@ -1473,6 +1474,158 @@
     render();
   }
 
+  /* ---------- 9. سيطر على الخريطة ---------- */
+  // جزيرة 12 منطقة (3 صفوف × 4). الحدود مشتركة فتتطابق، والسواحل متعرجة.
+  const MAP = (() => {
+    const R = 3, C = 4, W = 600, H = 420, J0 = [[0, 0], [9, -14], [-12, 10], [14, 6], [-8, -10], [6, 12], [-14, -6], [10, -8], [-6, 14], [12, 9], [-10, -12], [8, 4], [-4, 10], [13, -9], [-11, 7], [5, -13], [9, 11], [-13, -4], [7, 8], [-9, 13]];
+    const vx = (r, c) => { const j = J0[(r * 5 + c) % J0.length], edge = r === 0 || r === R || c === 0 || c === C;
+      let x = 40 + c * (W - 80) / C + j[0], y = 34 + r * (H - 68) / R + j[1];
+      if (edge) { const cx = W / 2, cy = H / 2, k = ((r + c) % 3 === 0) ? 0.94 : 1; x = cx + (x - cx) * k; y = cy + (y - cy) * k; }
+      return [x, y]; };
+    const mid = (a, b, s, out) => { const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, o = s * (out ? 16 : 9); return [(a[0] + b[0]) / 2 - dy / L * o, (a[1] + b[1]) / 2 + dx / L * o]; };
+    const hs = (r, c) => ((r * 7 + c * 3) % 5) - 2, vs = (r, c) => ((r * 3 + c * 5) % 5) - 2;
+    const hm = (r, c) => mid(vx(r, c), vx(r, c + 1), (r === 0 || r === R) ? (r === 0 ? -1 : 1) * (1 + Math.abs(hs(r, c)) / 2) : hs(r, c) / 2, r === 0 || r === R);
+    const vm = (r, c) => mid(vx(r, c), vx(r + 1, c), (c === 0 || c === C) ? (c === 0 ? 1 : -1) * (1 + Math.abs(vs(r, c)) / 2) : vs(r, c) / 2, c === 0 || c === C);
+    const NAMES = ["رأس الجمل", "خليج اللؤلؤ", "حصن المرسى", "جبل الصقر", "وادي الهيل", "تل القهوة", "كهف المرجان", "واحة النخيل", "كثبان الذهب", "قلعة الرمل", "قرية الدلّة", "سهل الخزامى"];
+    const SPECIAL = { 5: "cap", 2: "fort", 9: "fort", 6: "gem" };
+    const regions = [];
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      const k = r * C + c, pts = [vx(r, c), hm(r, c), vx(r, c + 1), vm(r, c + 1), vx(r + 1, c + 1), hm(r + 1, c), vx(r + 1, c), vm(r, c)];
+      const n = []; if (r > 0) n.push(k - C); if (r < R - 1) n.push(k + C); if (c > 0) n.push(k - 1); if (c < C - 1) n.push(k + 1);
+      const cx = pts.filter((_, i) => i % 2 === 0).reduce((a, p) => a + p[0], 0) / 4, cy = pts.filter((_, i) => i % 2 === 0).reduce((a, p) => a + p[1], 0) / 4;
+      regions.push({ k, name: NAMES[k], sp: SPECIAL[k] || null, n, cx, cy, d: "M" + pts.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L") + "Z" });
+    }
+    const HOMES = { 2: [0, 11], 3: [0, 3, 9], 4: [0, 3, 8, 11] };
+    const TURNS = { 1: 6, 2: 7, 3: 5, 4: 4 };
+    const SP = { cap: ["👑", "العاصمة: تحسب منطقتين"], fort: ["🏰", "القلعة: سؤالها صعب، واللي ياخذها ما تنهاجم"], gem: ["🎁", "الكنز: اللي ياخذه ياخذ دور إضافي"] };
+    const worth = (k) => (regions[k].sp === "cap" ? 2 : 1);
+    const tally = (own, n) => Array.from({ length: n }, (_, t) => own.reduce((a, o, k) => a + (o === t ? worth(k) : 0), 0));
+    // المناطق اللي يقدر الفريق يختارها: جنب أرضه، مو له، ومو قلعة مملوكة. اللي ما عنده أرض يختار أي وحدة.
+    function targets(own, t) {
+      const mine = own.some((o) => o === t);
+      return regions.filter((g) => own[g.k] !== t && !(g.sp === "fort" && own[g.k] != null) && (!mine || g.n.some((x) => own[x] === t))).map((g) => g.k);
+    }
+    function svg(own, o) {
+      o = o || {}; const col = o.col || tc;
+      let s = `<svg class="map-svg" viewBox="0 0 600 420" role="img" aria-label="خريطة الجزيرة"><rect x="0" y="0" width="600" height="420" rx="22" class="map-sea"/>`;
+      s += `<g class="map-waves">${[[70, 18], [470, 402], [560, 120], [30, 300]].map(([x, y]) => `<path d="M${x} ${y} q8 -6 16 0 t16 0"/>`).join("")}</g>`;
+      regions.forEach((g) => {
+        const ow = own[g.k], can = o.can && o.can.includes(g.k), hot = o.hot === g.k;
+        s += `<path data-k="${g.k}" d="${g.d}" class="map-reg${ow != null ? " owned" : ""}${can ? " can" : ""}${hot ? " hot" : ""}" style="${ow != null ? `--c:${col(ow)}` : ""}"${can ? ` tabindex="0" role="button" aria-label="${g.name}"` : ""}/>`;
+      });
+      regions.forEach((g) => {
+        const ic = g.sp ? SP[g.sp][0] : "";
+        s += `<g class="map-lbl" pointer-events="none">${ic ? `<text x="${g.cx}" y="${g.cy - 8}" text-anchor="middle" font-size="22">${ic}</text>` : ""}<text x="${g.cx}" y="${g.cy + (ic ? 18 : 6)}" text-anchor="middle" class="map-nm">${g.name}</text></g>`;
+      });
+      return s + "</svg>";
+    }
+    return { regions, HOMES, TURNS, SP, worth, tally, targets, svg };
+  })();
+  ART.map = () => { const own = [0, 0, null, null, 0, null, 1, 1, null, null, 1, 1]; return MAP.svg(own, { col: (t) => (t ? "var(--coral)" : "var(--gold)") }).replace('class="map-svg"', 'class="map-svg art-map"'); };
+
+  function startMap() {
+    G.noTeams = false; setTurn(null);
+    const ids = selectedIds(), n = S.teams.length;
+    const own = Array(12).fill(null); (MAP.HOMES[n] || MAP.HOMES[4]).forEach((k, t) => (own[k] = t));
+    const st = { phase: "pick", turn: 0, left: MAP.TURNS[n] * n, target: null, mc: null, picked: null, msg: null, extra: false, run: null };
+    let timer = null;
+    G.cleanup = () => { if (timer) timer.stop(); if (st.run) st.run.stop(); st.run = null; st.phase = "gone"; };
+    const side = () => {
+      const sc = MAP.tally(own, n);
+      return h("div", { class: "panel map-side" }, h("h3", { style: "font-size:1.3rem" }, "المناطق"),
+        h("div", { class: "mini-rows" }, S.teams.map((t, i) => h("div", { class: "mini-row" + (st.turn === i && st.phase !== "end" ? " win" : ""), style: `--c:${tc(i)}` }, h("span", { class: "rk" }, initial(t.name)), h("span", { class: "nm" }, t.name), h("span", { class: "sc num" }, sc[i])))),
+        h("p", { class: "muted", style: "font-size:.88rem;margin:0" }, "باقي " + st.left + " دور"),
+        h("ul", { class: "map-legend" }, Object.values(MAP.SP).map(([i, t]) => h("li", {}, i + " " + t))));
+    };
+    function render() {
+      if (timer) { timer.stop(); timer = null; }
+      setTurn(st.phase === "end" ? null : st.turn);
+      const b = body(); b.innerHTML = "";
+      const can = st.phase === "pick" ? MAP.targets(own, st.turn) : [];
+      const mapBox = h("div", { class: "map-box", html: MAP.svg(own, { can, hot: st.target }) });
+      mapBox.querySelectorAll(".map-reg.can").forEach((el) => { const go = () => choose(+el.dataset.k); el.addEventListener("click", go); el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } }); });
+      const panel = h("div", { class: "panel" });
+      const g = st.target != null ? MAP.regions[st.target] : null, def = g && own[g.k] != null ? own[g.k] : null;
+      if (st.phase === "pick") {
+        panel.append(h("div", { class: "turn-bar", style: "margin:0" }, turnPill(st.turn), st.extra ? h("span", { class: "tag new" }, "🎁 دور إضافي") : ""),
+          h("p", {}, can.length ? "اختاروا منطقة من المناطق المضيئة على الخريطة. الفاضية تجاوبون عليها لحالكم، ومنطقة الخصم تصير مواجهة." : "ما فيه منطقة تقدرون تاخذونها هالدور."),
+          !can.length ? h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: () => endTurn(false) }, "الدور اللي بعده") : "");
+        if (st.msg) panel.append(h("div", { class: "notice", style: `--c:${st.msg.c}` }, st.msg.t));
+      } else if (st.phase === "q" || st.phase === "qrev") {
+        panel.append(h("div", { class: "turn-bar", style: "margin:0" }, turnPill(st.turn), st.phase === "q" ? (timer = makeTimer(g.sp === "fort" ? 25 : 20, { onEnd: () => answer(null) })).el : null),
+          h("div", { class: "q-head" }, h("span", {}, (g.sp ? MAP.SP[g.sp][0] + " " : "") + g.name), h("span", { class: "muted" }, catName(st.mc.cat))),
+          h("p", { class: "q-text", style: "margin:6px 0" }, st.mc.q));
+        const box = mcBlock(st.mc, (i) => answer(i), st.phase !== "q");
+        if (st.phase === "qrev") [...box.children].forEach((el, i) => { if (i === st.mc.ci) el.classList.add("correct"); else if (i === st.picked) el.classList.add("wrong"); });
+        panel.append(box);
+        if (st.phase === "qrev") panel.append(h("div", { class: "notice", style: `--c:${st.msg.c}` }, st.msg.t), h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: () => endTurn(false) }, "كمّل"));
+      } else if (st.phase === "duel") {
+        panel.append(h("h3", { class: "big-msg", style: "margin:0" }, "⚔️ مواجهة"),
+          h("p", {}, S.teams[st.turn].name + " يهاجمون " + g.name + " من " + S.teams[def].name + "."),
+          h("p", { class: "muted" }, "سؤال واحد للفريقين: اللي يقولها صح أول ياخذ المنطقة. إذا محد عرف، تبقى لأصحابها."),
+          h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: duelQ }, "طلّع السؤال"));
+      } else if (st.phase === "end") {
+        panel.append(h("div", { class: "notice", style: `--c:${st.msg.c}` }, st.msg.t), h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: results }, "شوف النتيجة"));
+      }
+      b.append(h("div", { class: "map-layout" }, mapBox, h("div", { style: "display:grid;gap:16px;align-content:start" }, panel, side())));
+      if (timer) timer.start();
+      const go = b.querySelector("[data-go]"); if (go) go.focus({ preventScroll: true });
+    }
+    function choose(k) {
+      if (st.phase !== "pick" || !MAP.targets(own, st.turn).includes(k)) return;
+      sfx.click(); st.target = k; st.msg = null;
+      const g = MAP.regions[k];
+      if (own[k] == null) { st.mc = drawMC(ids, g.sp === "fort" ? 3 : 2, null, "map") || mathMC(); st.picked = null; st.phase = "q"; }
+      else st.phase = "duel";
+      render();
+    }
+    function take(k, t) {
+      const g = MAP.regions[k]; own[k] = t;
+      if (g.sp === "gem" && t === st.turn) st.extra = true;
+    }
+    function answer(i) {
+      if (st.phase !== "q") return;
+      const g = MAP.regions[st.target], ok = i === st.mc.ci;
+      st.picked = i; st.phase = "qrev";
+      if (ok) { take(st.target, st.turn); sfx.good(); st.msg = { t: S.teams[st.turn].name + " أخذوا " + g.name + "!" + (g.sp === "gem" ? " ولهم دور إضافي 🎁" : g.sp === "cap" ? " (تحسب منطقتين)" : ""), c: tc(st.turn) }; }
+      else { sfx.bad(); st.msg = { t: (i == null ? "خلص الوقت. " : "غلط. ") + "الإجابة: " + st.mc.a + ". " + g.name + " تبقى فاضية.", c: "var(--coral)" }; }
+      render();
+    }
+    function duelQ() {
+      const k = st.target, g = MAP.regions[k], def = own[k], att = st.turn;
+      const q = drawMC(ids, 2, null, "map") || mathMC();
+      questionModal({ head: "⚔️ " + g.name + ": " + S.teams[att].name + " ضد " + S.teams[def].name, q: q.q, a: q.a, time: 20, teams: [att, def],
+        onAward: (w) => {
+          if (w === att) { take(k, att); st.msg = { t: S.teams[att].name + " انتزعوا " + g.name + " من " + S.teams[def].name + "!" + (g.sp === "gem" ? " ولهم دور إضافي 🎁" : ""), c: tc(att) }; }
+          else st.msg = { t: S.teams[def].name + " دافعوا عن " + g.name + (w == null ? " (محد عرفها)" : "") + ".", c: tc(def) };
+          endTurn(true);
+        } });
+    }
+    function endTurn(fromDuel) {
+      const extra = st.extra; st.extra = false; st.target = null; st.mc = null;
+      if (!fromDuel) st.msg = null;
+      st.left--;
+      if (st.left <= 0 || own.every((o) => o != null && o === own[0])) return finishMap();
+      if (extra) st.extra = true; else st.turn = (st.turn + 1) % n;
+      st.phase = "pick";
+      render();
+    }
+    function finishMap() {
+      const sc = MAP.tally(own, n), top = Math.max(...sc), w = sc.map((v, i) => (v === top ? i : -1)).filter((i) => i >= 0);
+      sc.forEach((v, i) => addScore(i, v * 100));
+      st.phase = "end"; setTurn(null);
+      st.msg = w.length > 1 ? { t: "تعادل بين " + w.map((i) => S.teams[i].name).join(" و") + " بـ" + top + " مناطق", c: "var(--gold)" } : { t: S.teams[w[0]].name + " سيطروا على الجزيرة بـ" + top + " مناطق! 🏆", c: tc(w[0]) };
+      if (w.length === 1) { sfx.win(); confetti(); }
+      render();
+    }
+    function results() {
+      const sc = MAP.tally(own, n);
+      showResults(S.teams.map((t, i) => ({ name: t.name, s: sc[i], label: sc[i] + " مناطق", c: tc(i) })).sort((a, b) => b.s - a.s));
+    }
+    G.results = () => { if (st.phase !== "end") { G.cleanup(); finishMap(); } results(); };
+    render();
+  }
+
   // bomb overrides the results screen
   $("#endGame").onclick = () => (G.results ? G.results() : showResults());
 
@@ -1483,5 +1636,5 @@
   renderSound(); heroHex(); renderTeams(); renderCats(); renderGames(); renderScreens(); renderScores();
 
   /* shared with online.js */
-  window.J = { h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, renderMinis, MIX_PLAN, MIX_PTS, mixLvl, mixTrack, storyDeal, storyBuild, storyGrade, storyPts, storyText, storyQ, storyReview, STORY_READ, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
+  window.J = { h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, renderMinis, MIX_PLAN, MIX_PTS, mixLvl, mixTrack, storyDeal, storyBuild, storyGrade, storyPts, storyText, storyQ, storyReview, STORY_READ, MAP, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
 })();

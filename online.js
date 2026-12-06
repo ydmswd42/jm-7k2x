@@ -376,7 +376,7 @@
   };
   const OGAMES = [...J.GAMES, MOVE_DEF, ...ROOM_GAMES];
   const gameName = (id) => (OGAMES.find((x) => x.id === id) || {}).name || "";
-  const SERIES_GAMES = ["board", "ten", "hex", "bomb", "ladder", "survive", "pyramid"];
+  const SERIES_GAMES = ["board", "ten", "hex", "bomb", "ladder", "survive", "pyramid", "map"];
   // every pickable round of the challenge: "g:<game>" (category games, room games) and "m:<quick challenge>"
   const chalKeys = () => [...SERIES_GAMES.map((id) => "g:" + id), "g:move", "g:fib", "g:rank", "g:case", "g:story", ...window.MINI.LIST.map((x) => "m:" + x.id)];
 
@@ -819,7 +819,7 @@
     const chip = (k, extra) => h("button", { class: "cat-chip", type: "button", "aria-pressed": pick.includes(k) ? "true" : "false", disabled: !own || null, onclick: () => toggle(k) },
       pick.includes(k) && !C.rnd ? h("b", { class: "num cd-ord" }, pick.indexOf(k) + 1) : null, keyName(k), extra ? h("small", { class: "muted" }, extra) : null);
     const group = (label, keys, hint) => h("div", { class: "field" }, h("label", {}, label), hint ? h("span", { class: "cd-hint" }, hint) : null, h("div", { class: "chips" }, keys.map((k) => chip(k[0], k[1]))));
-    const catKeys = ["board", "ten", "hex", "bomb", "ladder", "survive", "pyramid"].map((id) => ["g:" + id, id === "hex" ? "فريقين بس" : ""]);
+    const catKeys = ["board", "ten", "hex", "bomb", "ladder", "survive", "pyramid", "map"].map((id) => ["g:" + id, id === "hex" ? "فريقين بس" : ""]);
     const miniKeys = window.MINI.LIST.map((m) => ["m:" + m.id]);
     const NOCAT = ["g:move", "g:fib", "g:rank", "g:case", "g:story"];
     const usesCats = pick.some((k) => k.startsWith("g:") && !NOCAT.includes(k));
@@ -1048,6 +1048,76 @@
         h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "next" }) }, "الدور التالي")));
       b.append(h("div", { class: "ladder-layout" }, ladder, panel), ownerBar());
     }
+  };
+
+  /* سيطر على الخريطة: الفريق اللي عليه الدور يختار منطقة. الفاضية سؤال له لحاله، وأرض الخصم مواجهة بين الاثنين */
+  MAKERS.map = function () {
+    const M = J.MAP, n = R.teamCount, own = Array(12).fill(null);
+    (M.HOMES[n] || [0]).forEach((k, t) => (own[k] = t));
+    const g = { id: "map", own, turnTeam: 0, left: (M.TURNS[n] || 4) * n, target: null, cur: null, msg: null, extra: false };
+    R.game = g;
+    const tn = (t) => R.teams[t].name;
+    function next() {
+      g.cur = null; g.target = null;
+      g.left--;
+      if (g.left <= 0 || own.every((o) => o != null && o === own[0])) return done();
+      if (g.extra) g.extra = false; else g.turnTeam = (g.turnTeam + 1) % n;
+      broadcast();
+    }
+    function resolve(team) {
+      const k = g.target, reg = M.regions[k], att = g.turnTeam, def = g.cur.def;
+      if (team === att) {
+        own[k] = att; if (reg.sp === "gem") g.extra = true;
+        g.msg = { t: tn(att) + (def != null ? " انتزعوا " + reg.name + " من " + tn(def) : " أخذوا " + reg.name) + "!" + (reg.sp === "gem" ? " ولهم دور إضافي 🎁" : reg.sp === "cap" ? " (تحسب منطقتين)" : ""), c: att };
+      } else if (def != null) g.msg = { t: tn(def) + " دافعوا عن " + reg.name + ".", c: def };
+      else g.msg = { t: reg.name + " تبقى فاضية.", c: null };
+      broadcast();
+      later(3500, next);
+    }
+    function rows() { const sc = M.tally(own, n); return R.teams.slice(0, n).map((t, i) => ({ name: t.name, s: sc[i], label: sc[i] + " مناطق", c: tc(i), t: i })).sort((a, b) => b.s - a.s); }
+    function done() { const sc = M.tally(own, n); sc.forEach((v, i) => addScore(i, v * 100)); finish(rows()); }
+    return {
+      strip: stripMC,
+      results: done,
+      act(p, a) {
+        if (g.cur) { if (a.k === "answer") answerMC(g, p, a.i, resolve); return; }
+        if (teamOf(p) !== g.turnTeam && !(p === R.owner && a.k === "skip")) return;
+        if (a.k === "skip") { if (!M.targets(own, g.turnTeam).length) { g.msg = null; next(); } return; }
+        if (a.k !== "pick" || !M.targets(own, g.turnTeam).includes(a.r)) return;
+        const reg = M.regions[a.r], def = own[a.r];
+        g.target = a.r; g.msg = null;
+        const q = J.drawMC(R.cats, reg.sp === "fort" && def == null ? 3 : 2) || J.mathMC();
+        const secs = def == null ? (reg.sp === "fort" ? 25 : 20) : 20;
+        askMC(g, q, secs, def == null ? [g.turnTeam] : [g.turnTeam, def]);
+        g.cur.def = def; g.cur.region = reg.name;
+        later(secs * 1000, timeoutMC(g, resolve));
+        broadcast();
+      }
+    };
+  };
+  VIEWS.map = function (b, g) {
+    const M = J.MAP, mt = myTeam(), mine = mt === g.turnTeam && !g.cur;
+    const can = mine ? M.targets(g.own, g.turnTeam) : [];
+    const box = h("div", { class: "map-box", html: M.svg(g.own, { can, hot: g.target }) });
+    box.querySelectorAll(".map-reg.can").forEach((el) => { const go = () => send({ k: "pick", r: +el.dataset.k }); el.addEventListener("click", go); el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } }); });
+    const panel = h("div", { style: "display:grid;gap:16px;align-content:start" });
+    if (g.cur) {
+      const att = g.turnTeam, def = g.cur.def;
+      panel.append(qPanel(g.cur, (def != null ? "⚔️ " + tName(att) + " ضد " + tName(def) + " · " : "") + g.cur.region));
+    } else {
+      const none = !M.targets(g.own, g.turnTeam).length;
+      panel.append(h("div", { class: "panel" }, pill(g.turnTeam, "الدور على "),
+        h("p", {}, mine ? (none ? "ما فيه منطقة تقدرون تاخذونها هالدور." : "اختاروا منطقة مضيئة على الخريطة. الفاضية تجاوبون عليها لحالكم، وأرض الخصم مواجهة.") : "استنوا " + tName(g.turnTeam) + " يختارون منطقة."),
+        none && (mine || isOwner()) ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "skip" }) }, "الدور اللي بعده") : null,
+        g.extra ? h("span", { class: "tag new" }, "🎁 دور إضافي") : null));
+    }
+    if (g.msg) panel.append(h("div", { class: "notice", style: `--c:${g.msg.c == null ? "var(--coral)" : tc(g.msg.c)}` }, g.msg.t));
+    const sc = M.tally(g.own, V.teamCount);
+    panel.append(h("div", { class: "panel map-side" }, h("h3", { style: "font-size:1.3rem" }, "المناطق"),
+      h("div", { class: "mini-rows" }, V.teams.slice(0, V.teamCount).map((t, i) => h("div", { class: "mini-row" + (g.turnTeam === i ? " win" : ""), style: `--c:${tc(i)}` }, h("span", { class: "rk" }, t.name.replace(/^ال/, "").charAt(0)), h("span", { class: "nm" }, t.name), h("span", { class: "sc num" }, sc[i])))),
+      h("p", { class: "muted", style: "font-size:.88rem;margin:0" }, "باقي " + g.left + " دور"),
+      h("ul", { class: "map-legend" }, Object.values(M.SP).map(([i, t]) => h("li", {}, i + " " + t)))));
+    b.append(h("div", { class: "map-layout" }, box, panel), ownerBar());
   };
 
   VIEWS.survive = function (b, g) {
