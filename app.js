@@ -54,7 +54,7 @@
   const catQs = (id) => { const c = S.custom.find((x) => x.id === id); return c ? c.qs : QB[id] || []; };
   function selectedIds() {
     const ids = [...S.sel].filter((id) => allCats().some((c) => c.id === id) && catQs(id).length);
-    if (!ids.length) { toast("ما اخترت أقسام، بنلعب من كل الأقسام"); return allCats().map((c) => c.id); }
+    if (!ids.length) { toast("ما اخترتوا أقسام، بنلعب من الكل"); return allCats().map((c) => c.id); }
     return ids;
   }
   // كل لعبة لها بنك أسئلة خاص فيها (QG[اللعبة][القسم]). القسم اللي ما له بنك للعبة يسحب من البنك العام.
@@ -332,8 +332,8 @@
     const C = 2 * Math.PI * 26, frac = total ? n / total : 0;
     const meter = h("div", { class: "pk-meter" },
       h("div", { class: "pk-ring", html: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" class="trk"/><circle cx="32" cy="32" r="26" class="val" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - frac)}"/></svg><b class="num">${n}</b>` }),
-      h("div", {}, h("strong", {}, n ? (n === total ? "كل الأقسام" : n + " من " + total + " قسم") : "ما اخترت شي"),
-        h("span", { class: "muted" }, n ? "تقريباً " + qs + " سؤال جاهز" : "اختار أقسام أو خلها على الحظ")));
+      h("div", {}, h("strong", {}, n ? (n === total ? "كل الأقسام" : n + " من " + total + " قسم") : "ما فيه أقسام"),
+        h("span", { class: "muted" }, n ? "تقريباً " + qs + " سؤال جاهز" : "اختاروا أقسام أو خلوها عشوائية")));
 
     // roll animation then commit
     function roll(final) {
@@ -375,7 +375,7 @@
       grid.querySelectorAll("button").forEach((b) => { const ok = !v || b.dataset.keep || (b.dataset.name || "").includes(v); b.hidden = !ok; if (ok && !b.dataset.keep) shown++; });
       empty.hidden = shown > 0;
     };
-    const search = h("input", { class: "input pk-search", type: "search", id: "cat-search-" + (o.readonly ? "ro" : "rw"), placeholder: "ابحث عن قسم: كورة، أفلام، شعر…", "aria-label": "ابحث عن قسم", value: pkQuery,
+    const search = h("input", { class: "input pk-search", type: "search", id: "cat-search-" + (o.readonly ? "ro" : "rw"), placeholder: "دوّر قسم: كورة، أفلام، شعر…", "aria-label": "ابحث عن قسم", value: pkQuery,
       oninput: (e) => { pkQuery = e.target.value; filter(pkQuery); } });
     filter(pkQuery);
     return h("div", { class: "picker" + (o.readonly ? " ro" : "") }, h("div", { class: "pk-bar" }, meter, tools), h("div", { class: "pk-find" }, search), grid, empty);
@@ -386,7 +386,7 @@
     box.append(catPicker({ sel: S.sel, cats: allCats(), custom: true, count: (id) => catQs(id).length,
       onChange: (s) => { S.sel = s; save(); renderCats(); }, onEdit: editCustom }));
   }
-  $("#resetScores").onclick = () => { S.teams.forEach((t) => (t.score = 0)); S.used.clear(); store.set("used2", []); save(); renderScores(); toast("رجعت النقاط صفر"); };
+  $("#resetScores").onclick = () => { S.teams.forEach((t) => (t.score = 0)); S.used.clear(); store.set("used2", []); save(); renderScores(); toast("تصفّرت النقاط"); };
 
   function editCustom(id) {
     const existing = S.custom.find((c) => c.id === id);
@@ -410,7 +410,7 @@
       card.append(closeX(),
         h("h2", { style: "font-size:2rem;margin-bottom:16px" }, existing ? "عدّل القسم" : "قسم جديد"),
         h("div", { class: "field", style: "margin-bottom:16px" }, h("label", { for: "custom-name" }, "اسم القسم"), name),
-        h("p", { class: "muted", style: "margin-bottom:10px;font-size:.92rem" }, "اكتب أسئلتك وإجاباتها. لوحة الفئات تحتاج 6 أسئلة عشان تمتلي (2 من كل صعوبة)."),
+        h("p", { class: "muted", style: "margin-bottom:10px;font-size:.92rem" }, "اكتب الأسئلة وأجوبتها. لوحة الفئات تبي 6 أسئلة: 2 من كل صعوبة."),
         list,
         h("div", { class: "q-row", style: "margin-top:12px" }, h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => { rows.push([1, "", ""]); drawRows(); list.lastChild.querySelector("input").focus(); } }, "+ سؤال")),
         err,
@@ -422,7 +422,7 @@
           h("button", { class: "btn btn-gold", type: "button", onclick: () => {
             const qs = rows.filter((r) => r[1].trim() && r[2].trim()).map((r) => [r[0], r[1].trim(), r[2].trim()]);
             if (!name.value.trim()) { err.textContent = "اكتب اسم القسم."; name.focus(); return; }
-            if (!qs.length) { err.textContent = "اكتب سؤال واحد على الأقل مع إجابته."; return; }
+            if (!qs.length) { err.textContent = "اكتب سؤال واحد على الأقل مع جوابه."; return; }
             if (existing) { existing.name = name.value.trim(); existing.qs = qs; }
             else { const nid = "c_" + Date.now(); S.custom.push({ id: nid, name: name.value.trim(), qs }); S.sel.add(nid); }
             save(); closeModal(); renderCats(); toast("انحفظ القسم");
@@ -431,17 +431,17 @@
   }
 
   const GAMES = [
-    { id: "board", name: "لوحة الفئات", c: "var(--gold)", desc: "6 أقسام، في كل قسم أسئلة بـ200 و400 و600. كل فريق عنده 3 وسائل مساعدة.", tags: ["2-4 فرق", "أسئلة وأجوبة"], start: startBoard },
-    { id: "ten", name: "تحدي 10", c: "var(--teal)", desc: "موضوع له 10 إجابات. كل غلطة ✕، وبعد 3 أغلاط يجي دور السرقة.", tags: ["2-4 فرق", "قوائم"], start: startTen },
-    { id: "hex", name: "خلية الحروف", c: "var(--sky)", desc: "شبكة حروف سداسية. جاوب على الحرف وخذ خليته، وأول فريق يوصّل طرف بطرف يفوز.", tags: ["فريقين", "حروف"], start: startHex },
-    { id: "bomb", name: "القنبلة", c: "var(--coral)", desc: "قل إجابة من الموضوع ومرّر الجوال. وقت القنبلة مخفي، واللي تنفجر عنده يخسر.", tags: ["لاعبين أفراد"], fresh: true, start: startBomb },
-    { id: "ladder", name: "السلّم", c: "var(--teal)", desc: "كل جواب صح يطلعك درجة ويضاعف نقاطك. تكمل ولا تحفظ؟ الغلط يطيّحك.", tags: ["2-4 فرق"], fresh: true, start: startLadder },
-    { id: "survive", name: "البقاء", c: "var(--coral)", desc: "الأسئلة تصعب والوقت يقل. اللي يغلط يطلع، وآخر فريق يظل فيه لاعب يفوز.", tags: ["2-4 فرق", "إقصاء"], fresh: true, start: startSurvive },
-    { id: "pyramid", name: "الهرم", c: "var(--sky)", desc: "7 مراحل ووقت واحد للكل. اللي يوصل القمة لحاله يفوز، وإذا وصل أكثر من فريق: مواجهة معادلة.", tags: ["2-4 فرق", "سباق"], fresh: true, start: startPyramid },
-    { id: "story", name: "ركّز معي", c: "var(--sky)", desc: "قصة قصيرة تقرونها في 3 دقائق، بعدها تختفي وتجي 3 أسئلة: تفصيلة، وش اللي ما صار، ورتّب الأحداث.", tags: ["2-4 فرق", "تركيز"], fresh: true, start: startStory },
-    { id: "map", name: "سيطر على الخريطة", c: "var(--coral)", desc: "جزيرة فيها 12 منطقة. كل فوز بتحدي يعطيكم منطقة، وتقدرون تهاجمون أرض الخصم. فيها عاصمة وقلاع وكنز.", tags: ["2-4 فرق", "استراتيجية", "صعبة"], fresh: true, start: () => startMap() },
-    { id: "mix", name: "الخلطة", c: "var(--gold)", desc: "أسئلة وتحديات بالتناوب: جولتين أسئلة ثم تحدي سريع، تسع جولات، والأسئلة تصعب كل ما تقدمتوا.", tags: ["2-4 فرق", "أسئلة + تحديات"], fresh: true, start: startMix },
-    { id: "mini", name: "تحديات سريعة", c: "var(--teal)", desc: "7 ألعاب مهارة بدون أسئلة: ردة الفعل، الذاكرة، الضغط السريع وغيرها. أفضل فريق ياخذ الجولة.", tags: ["2-4 فرق", "مهارة"], fresh: true, start: () => startMini(null) }
+    { id: "board", name: "لوحة الفئات", c: "var(--gold)", desc: "6 أقسام وأسئلة بـ200 و400 و600، ولكل فريق 3 وسائل مساعدة.", tags: ["2-4 فرق", "أسئلة وأجوبة"], start: startBoard },
+    { id: "ten", name: "تحدي 10", c: "var(--teal)", desc: "اذكروا 10 إجابات لموضوع. بعد 3 أغلاط يسرق الخصم الجولة.", tags: ["2-4 فرق", "قوائم"], start: startTen },
+    { id: "hex", name: "خلية الحروف", c: "var(--sky)", desc: "جاوب على الحرف وخذ خليته. أول فريق يوصّل طرف بطرف يفوز.", tags: ["فريقين", "حروف"], start: startHex },
+    { id: "bomb", name: "القنبلة", c: "var(--coral)", desc: "جاوب ومرّر الجوال. اللي تنفجر عنده القنبلة يخسر.", tags: ["لاعبين أفراد"], fresh: true, start: startBomb },
+    { id: "ladder", name: "السلّم", c: "var(--teal)", desc: "كل جواب صح يطلعك درجة. تكمل ولا تحفظ؟ الغلط يطيّحك.", tags: ["2-4 فرق"], fresh: true, start: startLadder },
+    { id: "survive", name: "البقاء", c: "var(--coral)", desc: "اللي يغلط يطلع، والأسئلة تصعب. آخر فريق باقي يفوز.", tags: ["2-4 فرق", "إقصاء"], fresh: true, start: startSurvive },
+    { id: "pyramid", name: "الهرم", c: "var(--sky)", desc: "7 مراحل ووقت واحد للكل. اللي بالقمة لحاله آخر الوقت يفوز.", tags: ["2-4 فرق", "سباق"], fresh: true, start: startPyramid },
+    { id: "story", name: "ركّز معي", c: "var(--sky)", desc: "قصة من كتب التراث تقرونها في 3 دقائق، بعدها 3 أسئلة عنها.", tags: ["2-4 فرق", "تركيز"], fresh: true, start: startStory },
+    { id: "map", name: "سيطر على الخريطة", c: "var(--coral)", desc: "كل جواب صح يعطيكم منطقة، وتقدرون تهاجمون أرض الخصم.", tags: ["2-4 فرق", "استراتيجية", "صعبة"], fresh: true, start: () => startMap() },
+    { id: "mix", name: "الخلطة", c: "var(--gold)", desc: "9 جولات: جولتين أسئلة ثم تحدي، والأسئلة تصعب مع الوقت.", tags: ["2-4 فرق", "أسئلة + تحديات"], fresh: true, start: startMix },
+    { id: "mini", name: "تحديات سريعة", c: "var(--teal)", desc: "ألعاب مهارة بدون أسئلة: سرعة، ذاكرة، تركيز. الأفضل ياخذ الجولة.", tags: ["2-4 فرق", "مهارة"], fresh: true, start: () => startMini(null) }
   ];
   function renderMinis() {
     const box = $("#miniList"); if (!box || !window.MINI) return;
@@ -451,7 +451,7 @@
       h("span", { class: "mi", html: MINI.icon(m.id, 24) }), h("span", { class: "tag" }, m.unit), h("h3", {}, m.name), h("p", {}, m.rule))));
     box.append(h("button", { class: "mini-card rand", type: "button", onclick: () => openGame(def) },
       h("span", { class: "mi", html: '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.3" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg>' }),
-      h("h3", {}, "جولة منوّعة"), h("p", {}, "اختاروا التحديات وحدة وحدة أو خلوها على الحظ.")));
+      h("h3", {}, "جولة منوّعة"), h("p", {}, "اختاروا التحديات أو خلوها عشوائية.")));
   }
   function renderGames() {
     const box = $("#gamesList"); box.innerHTML = "";
@@ -579,7 +579,7 @@
       return { id, tiles: [1, 1, 2, 2, 3, 3].map((l) => { const q = drawQ([id], l, seen); if (q) seen.add(q.id); return { l, pts: PTS[l], q, done: !q, by: null }; }) };
     });
     const st = { turn: 0, life: S.teams.map(() => ({ dbl: true, swap: true, time: true })) };
-    if (ids.length < 6) toast(`اخترت ${ids.length} أقسام بس، اللوحة بتكون أصغر`);
+    if (ids.length < 6) toast(`${ids.length} أقسام بس، فاللوحة بتصغر`);
     function render() {
       setTurn(st.turn);
       const b = body(); b.innerHTML = "";
@@ -606,7 +606,7 @@
     }
     function openTile(col, t) {
       sfx.click();
-      if (!t.q) { toast("ما فيه أسئلة كافية في هذا القسم"); t.done = true; render(); return; }
+      if (!t.q) { toast("أسئلة هالقسم خلصت"); t.done = true; render(); return; }
       const team = st.turn;
       questionModal({
         head: catName(col.id) + " · دور " + S.teams[team].name, pts: t.pts, q: t.q.q, a: t.q.a, time: 60,
@@ -668,10 +668,10 @@
           const v = norm(inp.value);
           hint.className = "hint"; hint.textContent = "";
           if (v.length < 2) return;
-          if (st.slots.some((s) => norm(s.text) === v)) { hint.className = "hint warn"; hint.textContent = "مكررة، انقالت قبل"; return; }
+          if (st.slots.some((s) => norm(s.text) === v)) { hint.className = "hint warn"; hint.textContent = "انقالت قبل"; return; }
           const m = st.t.a.find((a) => aliasHit(a, v));
-          if (m) { hint.className = "hint ok"; hint.textContent = "موجودة في القائمة: " + disp(m); }
-          else if (st.t.strict) { hint.className = "hint warn"; hint.textContent = "مو موجودة في القائمة"; }
+          if (m) { hint.className = "hint ok"; hint.textContent = "بالقائمة: " + disp(m); }
+          else if (st.t.strict) { hint.className = "hint warn"; hint.textContent = "مو بالقائمة"; }
         };
         panel.append(h("div", { class: "field" }, h("label", { for: "ten-answer" }, st.phase === "steal" ? "إجابة السرقة (وحدة بس)" : "الإجابة"), inp, hint));
         const matchKey = () => { const v = norm(inp.value); return st.t.a.find((a) => aliasHit(a, v)); };
@@ -684,7 +684,7 @@
           !st.revealed ? h("button", { class: "btn btn-soft", type: "button", onclick: () => { st.revealed = true; render(); } }, "اكشف القائمة") : null,
           h("button", { class: "btn btn-gold", type: "button", onclick: newRound }, "الموضوع التالي")));
       }
-      panel.append(h("p", { class: "muted", style: "font-size:.88rem" }, "كل إجابة صح بـ100. تكملون العشرة: الجولة كلها +500. ثلاث أغلاط: الفريق اللي بعدكم يسرق الجولة بإجابة وحدة."));
+      panel.append(h("p", { class: "muted", style: "font-size:.88rem" }, "كل إجابة صح بـ100، والعشرة كاملة +500. بعد 3 أغلاط يسرق الفريق اللي بعدكم بإجابة وحدة."));
       b.append(h("div", { class: "ten-layout" }, left, panel));
     }
     function correct(text, key) {
@@ -706,7 +706,7 @@
       sfx.bad();
       if (st.phase === "play") {
         st.strikes++;
-        if (st.strikes >= 3) { st.phase = "steal"; st.msg = { t: `3 أغلاط! ${S.teams[stealer()].name} عندهم إجابة وحدة يسرقون فيها ${st.pot + 100} نقطة`, c: tc(stealer()) }; }
+        if (st.strikes >= 3) { st.phase = "steal"; st.msg = { t: `3 أغلاط! ${S.teams[stealer()].name} يسرقون بإجابة وحدة (${st.pot + 100} نقطة)`, c: tc(stealer()) }; }
       } else if (st.phase === "steal") {
         addScore(st.team, st.pot);
         st.msg = { t: `السرقة فشلت. ${S.teams[st.team].name} ياخذون ${st.pot}`, c: tc(st.team) };
@@ -725,7 +725,7 @@
     const owner = Array(R * C).fill(null);
     const usedQ = {};
     let winPath = null;
-    if (S.teams.length > 2) toast("الخلية للفريقين الأوليين بس");
+    if (S.teams.length > 2) toast("الخلية تنلعب بأول فريقين بس");
     setTurn(null);
     const nb = (r, c) => (r % 2 === 0
       ? [[r - 1, c - 1], [r - 1, c], [r, c - 1], [r, c + 1], [r + 1, c - 1], [r + 1, c]]
@@ -762,7 +762,7 @@
         h("div", { class: "legend" },
           h("div", { style: `--c:${tc(A)}` }, h("i"), S.teams[A].name + ": يوصّلون يمين ↔ يسار"),
           h("div", { style: `--c:${tc(B)}` }, h("i"), S.teams[B].name + ": يوصّلون فوق ↕ تحت")),
-        h("p", { class: "muted", style: "font-size:.92rem" }, "اختاروا حرف، والجواب يبدأ بنفس الحرف. اللي يجاوب أول ياخذ الخلية، وكل خلية بـ100."),
+        h("p", { class: "muted", style: "font-size:.92rem" }, "اختاروا حرف، والجواب يبدأ فيه. أسرع فريق ياخذ الخلية بـ100."),
         h("button", { class: "btn btn-soft", type: "button", onclick: () => { G.def.start(); } }, "لوحة جديدة"));
       b.append(h("div", { class: "hex-layout" }, board, side));
     }
@@ -772,7 +772,7 @@
       usedQ[L] = usedQ[L] || 0;
       const item = list[usedQ[L]++];
       const q = item ? item[0] : `اذكر ${pick(LETTER_FALLBACK)} يبدأ بحرف (${L})`;
-      const a = item ? item[1] : "أي إجابة صحيحة تبدأ بالحرف";
+      const a = item ? item[1] : "أي جواب صح يبدأ بالحرف";
       questionModal({
         head: "حرف", pts: L, q: item ? `${q}؟ (يبدأ بحرف ${L})` : q, a, time: 30, teams: [A, B],
         onAward: (i) => {
@@ -824,19 +824,19 @@
       if (cfg.mode === "open") {
         stage.append(h("h2", { class: "bomb-topic" }, st.topic));
         const tp = (window.BOMB_T || []).find((x) => x.t === st.topic);
-        if (tp && st.phase !== "live") stage.append(h("details", { class: "ans-list" }, h("summary", {}, "كل الأجوبة الصح (" + tp.a.length + ")"), h("div", { class: "chips" }, tp.a.map((x) => h("span", { class: "tag" }, x)))));
+        if (tp && st.phase !== "live") stage.append(h("details", { class: "ans-list" }, h("summary", {}, "الأجوبة الصح (" + tp.a.length + ")"), h("div", { class: "chips" }, tp.a.map((x) => h("span", { class: "tag" }, x)))));
       }
       stage.append(h("div", { html: bombSvg(), style: st.phase === "live" && cfg.mode === "mc" ? "max-width:150px" : null }));
       if (st.phase === "live") {
         stage.append(h("p", { class: "holder", "aria-live": "polite" }, "القنبلة عند", h("b", {}, st.players[st.cur].name)));
         if (cfg.mode === "mc") {
           stage.append(h("p", { class: "q-text", style: "margin:0;font-size:clamp(1.3rem,3vw,1.8rem)" }, st.mc.q), mcBlock(st.mc, answer));
-          stage.append(h("p", { class: "muted", style: "font-size:.9rem" }, "جاوب صح عشان تمرّر القنبلة. الغلط يخليها عندك."));
+          stage.append(h("p", { class: "muted", style: "font-size:.9rem" }, "جاوب صح وتمرّرها. الغلط يخليها عندك."));
         } else {
-          stage.append(h("button", { class: "btn btn-gold", type: "button", style: "min-height:64px;font-size:1.25rem;padding:0 40px", "data-pass": true, onclick: pass }, "قلت إجابة، مرّر ←"));
+          stage.append(h("button", { class: "btn btn-gold", type: "button", style: "min-height:64px;font-size:1.25rem;padding:0 40px", "data-pass": true, onclick: pass }, "جاوبت، مرّر ←"));
         }
       } else {
-        stage.append(h("p", { class: "muted" }, "يبدأ " + st.players[st.cur].name + (cfg.mode === "mc" ? ". كل واحد يجاوب سؤال بخيارات، والصح يمرّر القنبلة." : ". كل واحد يقول إجابة من الموضوع ويضغط مرّر.") + " وقت الانفجار مخفي."),
+        stage.append(h("p", { class: "muted" }, "يبدأ " + st.players[st.cur].name + (cfg.mode === "mc" ? ". جاوب صح عشان تمرّر القنبلة." : ". قل إجابة من الموضوع واضغط مرّر.") + " ومحد يدري متى تنفجر."),
           h("div", { class: "q-row", style: "justify-content:center" },
             h("button", { class: "btn btn-gold", type: "button", onclick: light, disabled: alive().length < 2 || null }, "شغّل القنبلة"),
             cfg.mode === "open" ? h("button", { class: "btn btn-ghost", type: "button", onclick: () => { st.topic = prompts[++pi % prompts.length].t; render(); } }, "موضوع ثاني") : null));
@@ -935,14 +935,14 @@
             h("div", { class: "q-row" }, h("button", { class: "btn btn-good", type: "button", "data-go": true, onclick: right }, "جاوبوا صح ✓"), h("button", { class: "btn btn-bad", type: "button", onclick: fell }, "غلط ✕")));
         }
       } else if (st.phase === "choice") {
-        panel.append(h("div", { class: "notice", style: `--c:${tc(st.team)}` }, `صح! معكم ${unbanked()} نقطة غير محفوظة.`),
+        panel.append(h("div", { class: "notice", style: `--c:${tc(st.team)}` }, `صح! معكم ${unbanked()} نقطة. تحفظون ولا تكملون؟`),
           h("div", { class: "q-row", style: "margin-top:16px" },
             h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: draw }, "كمّل للدرجة " + (st.step + 1) + " (" + STEPS[st.step] + ")"),
             h("button", { class: "btn btn-ghost", type: "button", onclick: bank }, "احفظ " + unbanked() + " وسلّم الدور")));
       } else {
         panel.append(h("div", { class: "notice", style: `--c:${st.msg.c}` }, st.msg.t), h("div", { class: "q-row", style: "margin-top:16px" }, h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: nextTeam }, "الدور التالي")));
       }
-      panel.append(h("p", { class: "muted", style: "font-size:.88rem;margin-top:18px" }, "الأسئلة تصعب كل ما طلعتوا. توصلون القمة: تنحفظ 3200 تلقائي."));
+      panel.append(h("p", { class: "muted", style: "font-size:.88rem;margin-top:18px" }, "الأسئلة تصعب كل ما طلعتوا. القمة تنحفظ لحالها (3200)."));
       b.append(h("div", { class: "ladder-layout" }, ladder, panel));
       const go = b.querySelector("[data-go]"); if (go) go.focus({ preventScroll: true });
     }
@@ -976,8 +976,8 @@
     return {
       pub: { t: st.t, g: st.g, s: st.s, hl: st.q.hl, qs: [
         { k: "mc", q: st.q.q, o: mcO },
-        { k: "not", q: "وش الشي اللي ما صار في القصة؟", o: notO },
-        { k: "ord", q: "رتّب الأحداث مثل ما صارت: اضغط عليها من الأول للآخر", o: ordO }] },
+        { k: "not", q: "وش اللي ما صار في القصة؟", o: notO },
+        { k: "ord", q: "رتّب الأحداث: اضغطها من الأول للآخر", o: ordO }] },
       key: [mcO.indexOf(st.q.a), notO.indexOf(st.n.n), [0, 1, 2, 3].map((k) => idx.indexOf(k))]
     };
   }
@@ -1032,8 +1032,8 @@
       if (st.phase === "intro") {
         wrap.append(h("div", { class: "panel", style: "text-align:center;align-items:center" },
           h("div", { class: "art", style: "width:min(260px,70vw)", html: ART.story() }),
-          h("p", { style: "margin:0;max-width:34em" }, "بتطلع لكم قصة قصيرة، وعندكم 3 دقائق تقرونها. إذا خلصتوا قبل، اضغطوا «جاهزين للأسئلة»."),
-          h("p", { style: "margin:0;max-width:34em" }, "بعدها تختفي القصة وتجيكم 3 أسئلة عنها. كل جواب صح بـ100، والثلاثة صح فوقها +50."),
+          h("p", { style: "margin:0;max-width:34em" }, "عندكم 3 دقائق تقرون قصة من كتب التراث. خلصتوا بدري؟ اضغطوا «جاهزين للأسئلة»."),
+          h("p", { style: "margin:0;max-width:34em" }, "بعدها تختفي وتجيكم 3 أسئلة. كل صح بـ100، والثلاثة كلها +50."),
           h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: () => { st.b = storyBuild(storyDeal()); st.phase = "read"; render(); } }, "ورّونا القصة")));
       } else if (st.phase === "read") {
         timer = makeTimer(STORY_READ, { onEnd: toQ, mm: true });
@@ -1051,7 +1051,7 @@
         })));
       } else {
         const ok = storyGrade(st.b.key, st.ans), p = storyPts(ok), last = st.turn + 1 >= total;
-        wrap.append(h("div", { class: "notice", style: `--c:${tc(team())}` }, `${S.teams[team()].name}: ${ok.filter(Boolean).length} من 3 صح · +${p}` + (ok.every(Boolean) ? " (فيها بونص الثلاثة)" : "")),
+        wrap.append(h("div", { class: "notice", style: `--c:${tc(team())}` }, `${S.teams[team()].name}: ${ok.filter(Boolean).length} من 3 صح · +${p}` + (ok.every(Boolean) ? " مع البونص" : "")),
           h("div", { class: "panel" }, storyReview(st.b.pub, st.b.key, st.ans),
             h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: () => { if (last) showResults(); else { st.turn++; st.phase = "intro"; render(); } } }, last ? "شوف النتيجة" : "الدور على " + S.teams[(st.turn + 1) % S.teams.length].name)));
       }
@@ -1086,7 +1086,7 @@
       const b = body(); b.innerHTML = "";
       if (st.phase === "pick") {
         setTurn(null);
-        b.append(h("div", { class: "band-head", style: "margin-bottom:14px" }, h("div", {}, h("h2", { style: "font-size:1.8rem" }, "اختاروا التحدي"), h("p", {}, "كل فريق يلعب دوره على نفس الجهاز، والأفضل ياخذ 200 نقطة."))), pickGrid());
+        b.append(h("div", { class: "band-head", style: "margin-bottom:14px" }, h("div", {}, h("h2", { style: "font-size:1.8rem" }, "اختاروا التحدي"), h("p", {}, "كل فريق يلعب بدوره، والأفضل ياخذ 200."))), pickGrid());
       } else if (st.phase === "turn") {
         setTurn(st.i);
         const d = def();
@@ -1138,7 +1138,7 @@
     box.innerHTML = "";
     SCRN.LIST.forEach((m) => box.append(screenCard(m, () => openGame(Object.assign({}, SC_DEF, { start: () => startScreen(m.id) })))));
     box.append(h("button", { class: "mini-card rand", type: "button", onclick: () => openGame(Object.assign({}, SC_DEF, { start: () => startScreen(null) })) },
-      h("span", { class: "mi", html: DICE }), h("h3", {}, "اختاروا بأنفسكم"), h("p", {}, "افتحوا القائمة واختاروا التحدي، أو خلوها على الحظ.")));
+      h("span", { class: "mi", html: DICE }), h("h3", {}, "اختاروا بأنفسكم"), h("p", {}, "اختاروا التحدي بأنفسكم.")));
   }
   function startScreen(preset) {
     G.noTeams = false; setTurn(null);
@@ -1216,7 +1216,7 @@
       setTurn(st.turn);
       const left = st.cards.filter((c) => c.by == null).length / 2;
       const box = h("div", { class: "panel sc-panel" }, head("باقي " + left + " أزواج"),
-        h("div", { class: "turn-bar", style: "margin:0" }, turnPill(st.turn), h("span", { class: "muted", style: "font-weight:600" }, "كل زوج = 100 نقطة، واللي يطابق يكمل")));
+        h("div", { class: "turn-bar", style: "margin:0" }, turnPill(st.turn), h("span", { class: "muted", style: "font-weight:600" }, "كل زوج بـ100، واللي يطابق يكمل")));
       const grid = h("div", { class: "mem-grid" });
       st.cards.forEach((c, k) => grid.append(h("button", {
         class: "mem-card" + (c.open || c.by != null ? " up" : "") + (c.by != null ? " got" : ""), type: "button",
@@ -1248,7 +1248,7 @@
         const grid = h("div", { class: "mini-grid" });
         D.LIST.forEach((m) => grid.append(screenCard(m, () => begin(m.id))));
         grid.append(h("button", { class: "mini-card rand", type: "button", onclick: () => begin("random") }, h("span", { class: "mi", html: DICE }), h("h3", {}, "عشوائي"), h("p", {}, "خل الحظ يختار التحدي")));
-        b.append(h("div", { class: "band-head", style: "margin-bottom:14px" }, h("div", {}, h("h2", { style: "font-size:1.8rem" }, "تحديات الشاشة"), h("p", {}, "الكل يشوف نفس الشاشة، واللي يجاوب أول ياخذ النقاط."))), grid);
+        b.append(h("div", { class: "band-head", style: "margin-bottom:14px" }, h("div", {}, h("h2", { style: "font-size:1.8rem" }, "تحديات الشاشة"), h("p", {}, "أسرع جواب ياخذ النقاط."))), grid);
       } else if (st.phase === "round") { setTurn(null); roundView(b); }
       else if (st.phase === "memory") memoryView(b);
     }
@@ -1281,7 +1281,7 @@
       if (st.phase === "intro") {
         setTurn(null);
         panel.append(h("h3", { class: "big-msg", style: "margin:0" }, kind === "q" ? "جولة أسئلة" : "جولة تحدي"),
-          h("p", { class: "muted" }, kind === "q" ? "كل فريق ياخذ سؤال بأربع خيارات و20 ثانية. الجواب الصح بـ" + MIX_PTS[lvl] + " نقطة." : "تحدي مهارة عشوائي. كل فريق يلعب دوره، والأفضل ياخذ 200."),
+          h("p", { class: "muted" }, kind === "q" ? "سؤال لكل فريق: 4 خيارات و20 ثانية. الصح بـ" + MIX_PTS[lvl] + " نقطة." : "تحدي مهارة عشوائي، والأفضل ياخذ 200."),
           h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: () => { st.ti = 0; st.res = []; if (kind === "q") askQ(); else { st.ch = pick(MINI.LIST).id; st.phase = "mturn"; render(); } } }, "ابدأ الجولة"));
       } else if (st.phase === "q" || st.phase === "qrev") {
         setTurn(st.ti);
@@ -1373,7 +1373,7 @@
         });
         const teamsIn = new Set(st.players.map((p) => p.team)).size;
         main = h("div", { class: "panel" }, h("h3", { style: "font-size:1.4rem" }, "اللاعبين"),
-          h("p", { class: "muted", style: "font-size:.92rem" }, "كل لاعب يجاوب بصوت عالي أو يكتب جوابه بورقة. بعد كشف الإجابة تحدد مين غلط ويطلع. الوقت: 20 ثم 15 ثم 10 ثم 7 ثواني."),
+          h("p", { class: "muted", style: "font-size:.92rem" }, "كل لاعب يقول جوابه أو يكتبه بورقة. بعد الكشف حددوا مين غلط عشان يطلع. الوقت يقل: 20، 15، 10، 7 ثواني."),
           list,
           h("button", { class: "add-team", type: "button", onclick: () => { st.players.push({ name: "لاعب " + (st.players.length + 1), team: st.players.length % S.teams.length, out: false }); save2(); render(); } }, "+ أضف لاعب"),
           h("button", { class: "btn btn-gold", type: "button", disabled: teamsIn < 2 || null, onclick: next }, teamsIn < 2 ? "يحتاج لاعبين من فريقين" : "ابدأ البقاء"));
@@ -1401,7 +1401,7 @@
     function next() { st.mc = svQ(ids, svStage(st.round)); st.wrong = new Set(); st.phase = "ask"; sfx.click(); render(); }
     function eliminate() {
       const al = alive();
-      if (st.wrong.size && st.wrong.size === al.length) { st.msg = "كل الباقين غلطوا، ترجعون كلكم وتكملون"; }
+      if (st.wrong.size && st.wrong.size === al.length) { st.msg = "كلكم غلطتوا، فتكملون كلكم"; }
       else { st.wrong.forEach((p) => (p.out = true)); st.msg = st.wrong.size ? "طلع: " + [...st.wrong].map((p) => p.name).join("، ") : null; if (st.wrong.size) sfx.bad(); }
       const teams = new Set(alive().map((p) => p.team));
       if (teams.size <= 1) { const w = [...teams][0]; if (w != null) addScore(w, 1000); stopTimers(); return showResults(); }
@@ -1425,7 +1425,7 @@
       const mm = Math.floor(st.left / 60) + ":" + String(st.left % 60).padStart(2, "0");
       const right = h("div", { style: "display:grid;gap:16px" });
       if (st.phase === "intro") right.append(h("div", { class: "panel" }, h("h3", { style: "font-size:1.4rem" }, "القواعد"),
-        h("p", { class: "muted" }, "عندكم 4 دقائق للكل. كل فريق يجاوب بدوره: الصح يطلّعه مرحلة، والغلط ينزّله مرحلة. لما يخلص الوقت: اللي وصل القمة لحاله ياخذ 1000، وإذا وصل أكثر من فريق يتسابقون على معادلة. إذا محد وصل، محد ياخذ شي."),
+        h("p", { class: "muted" }, "4 دقائق للكل، وكل فريق يجاوب بدوره. الصح يطلّعكم مرحلة، والغلط ينزّلكم. آخر الوقت: اللي بالقمة لحاله ياخذ 1000. أكثر من فريق؟ يتسابقون على معادلة."),
         h("button", { class: "btn btn-gold", type: "button", onclick: begin }, "ابدأ الهرم")));
       else if (st.phase === "climb") {
         const opts = mcBlock(st.mc, answer);
@@ -1462,13 +1462,13 @@
       if (st.phase !== "climb") return;
       clearInterval(clock); st.phase = "end";
       const tops = st.lv.map((v, i) => (v >= 7 ? i : -1)).filter((i) => i >= 0);
-      if (!tops.length) { st.msg = { t: "محد وصل القمة. ولا فريق ياخذ نقاط", c: "var(--coral)" }; sfx.bad(); return render(); }
+      if (!tops.length) { st.msg = { t: "محد وصل القمة، ولا أحد ياخذ نقاط", c: "var(--coral)" }; sfx.bad(); return render(); }
       if (tops.length === 1) { addScore(tops[0], 1000); st.msg = { t: S.teams[tops[0]].name + " وصلوا القمة لحالهم! +1000", c: tc(tops[0]) }; sfx.win(); confetti(); return render(); }
       render();
       const e = equationQ();
       questionModal({
         head: "مواجهة المعادلة: " + tops.map((i) => S.teams[i].name).join(" ضد "), pts: 1000, q: "حل المعادلة، كم قيمة س؟  ⁦" + e.eq + "⁩", a: "س = " + e.a, time: 15, teams: tops,
-        onAward: (i) => { if (i != null) { addScore(i, 1000); st.msg = { t: S.teams[i].name + " حلوا المعادلة أول! +1000", c: tc(i) }; } else st.msg = { t: "محد حل المعادلة. ولا فريق ياخذ نقاط", c: "var(--coral)" }; render(); }
+        onAward: (i) => { if (i != null) { addScore(i, 1000); st.msg = { t: S.teams[i].name + " حلوا المعادلة أول! +1000", c: tc(i) }; } else st.msg = { t: "محد حل المعادلة، ولا أحد ياخذ نقاط", c: "var(--coral)" }; render(); }
       });
     }
     render();
@@ -1497,7 +1497,7 @@
     }
     const HOMES = { 2: [0, 11], 3: [0, 3, 9], 4: [0, 3, 8, 11] };
     const TURNS = { 1: 6, 2: 7, 3: 5, 4: 4 };
-    const SP = { cap: ["👑", "العاصمة: تحسب منطقتين"], fort: ["🏰", "القلعة: سؤالها صعب، واللي ياخذها ما تنهاجم"], gem: ["🎁", "الكنز: اللي ياخذه ياخذ دور إضافي"] };
+    const SP = { cap: ["👑", "العاصمة: تحسب منطقتين"], fort: ["🏰", "القلعة: سؤالها صعب، وما تنهاجم"], gem: ["🎁", "الكنز: اللي ياخذه ياخذ دور إضافي"] };
     const worth = (k) => (regions[k].sp === "cap" ? 2 : 1);
     const tally = (own, n) => Array.from({ length: n }, (_, t) => own.reduce((a, o, k) => a + (o === t ? worth(k) : 0), 0));
     // المناطق اللي يقدر الفريق يختارها: جنب أرضه، مو له، ومو قلعة مملوكة. اللي ما عنده أرض يختار أي وحدة.
@@ -1548,7 +1548,7 @@
       const g = st.target != null ? MAP.regions[st.target] : null, def = g && own[g.k] != null ? own[g.k] : null;
       if (st.phase === "pick") {
         panel.append(h("div", { class: "turn-bar", style: "margin:0" }, turnPill(st.turn), st.extra ? h("span", { class: "tag new" }, "🎁 دور إضافي") : ""),
-          h("p", {}, can.length ? "اختاروا منطقة من المناطق المضيئة على الخريطة. الفاضية تجاوبون عليها لحالكم، ومنطقة الخصم تصير مواجهة." : "ما فيه منطقة تقدرون تاخذونها هالدور."),
+          h("p", {}, can.length ? "اختاروا منطقة مضيئة. الفاضية سؤال لكم، وأرض الخصم مواجهة." : "ما فيه منطقة متاحة هالدور."),
           !can.length ? h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: () => endTurn(false) }, "الدور اللي بعده") : "");
         if (st.msg) panel.append(h("div", { class: "notice", style: `--c:${st.msg.c}` }, st.msg.t));
       } else if (st.phase === "q" || st.phase === "qrev") {
@@ -1562,7 +1562,7 @@
       } else if (st.phase === "duel") {
         panel.append(h("h3", { class: "big-msg", style: "margin:0" }, "⚔️ مواجهة"),
           h("p", {}, S.teams[st.turn].name + " يهاجمون " + g.name + " من " + S.teams[def].name + "."),
-          h("p", { class: "muted" }, "سؤال واحد للفريقين: اللي يقولها صح أول ياخذ المنطقة. إذا محد عرف، تبقى لأصحابها."),
+          h("p", { class: "muted" }, "سؤال للفريقين: أسرع جواب صح ياخذ المنطقة. محد عرف؟ تبقى لأصحابها."),
           h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: duelQ }, "طلّع السؤال"));
       } else if (st.phase === "end") {
         panel.append(h("div", { class: "notice", style: `--c:${st.msg.c}` }, st.msg.t), h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: results }, "شوف النتيجة"));
