@@ -378,7 +378,7 @@
   const gameName = (id) => (OGAMES.find((x) => x.id === id) || {}).name || "";
   const SERIES_GAMES = ["board", "ten", "hex", "bomb", "ladder", "survive", "pyramid", "map"];
   // every pickable round of the challenge: "g:<game>" (category games, room games) and "m:<quick challenge>"
-  const chalKeys = () => [...SERIES_GAMES.map((id) => "g:" + id), "g:move", "g:fib", "g:rank", "g:case", "g:story", ...window.MINI.LIST.map((x) => "m:" + x.id)];
+  const chalKeys = () => [...SERIES_GAMES.map((id) => "g:" + id), "g:move", "g:fib", "g:rank", "g:case", "g:story", "g:odd", ...window.MINI.LIST.map((x) => "m:" + x.id)];
 
   // الصفحة الرئيسية: بطاقات ألعاب الغرفة، تفتح الغرفة
   (function renderRoomGames() {
@@ -392,7 +392,7 @@
     syncSides(true);
     const players = R.order.filter((p) => R.players[p].on && inGame(R.players[p].team));
     if (R.teamCount < 2) { syncSides(false); return toast("التحدي يبي طرفين على الأقل: فريقين أو فريق وفرد"); }
-    const ok = (id) => (id !== "hex" || R.teamCount === 2) && (id !== "bomb" || players.length >= 2);
+    const ok = (id) => (id !== "hex" || R.teamCount === 2) && (id !== "bomb" || players.length >= 2) && (id !== "odd" || players.length >= 3);
     const pick = (R.chal.pick || []).filter((k) => chalKeys().includes(k));
     const skipped = pick.filter((k) => k.startsWith("g:") && !ok(k.slice(2))).map((k) => OGAMES.find((x) => x.id === k.slice(2)).name);
     let items = pick.filter((k) => !k.startsWith("g:") || ok(k.slice(2))).map((k) => (k.startsWith("m:") ? { type: "mini", id: k.slice(2) } : { type: "game", id: k.slice(2) }));
@@ -444,6 +444,7 @@
     const back = (msg) => { if (!R.series) syncSides(false); toast(msg); };
     if (R.teamCount < 1 || !players.length) return back("ما فيه لاعبين في الغرفة");
     if (id === "bomb" && players.length < 2) return back("القنبلة تبي لاعبين على الأقل");
+    if (id === "odd" && players.length < 3) return back("مين الدخيل يبي 3 لاعبين على الأقل");
     if (id === "survive" && new Set(players.map((p) => R.players[p].team)).size < 2) return back("البقاء يبي لاعبين من طرفين على الأقل");
     clearTimers();
     R.phase = "play"; R.res = null; R.winners = [];
@@ -821,7 +822,7 @@
     const group = (label, keys, hint) => h("div", { class: "field" }, h("label", {}, label), hint ? h("span", { class: "cd-hint" }, hint) : null, h("div", { class: "chips" }, keys.map((k) => chip(k[0], k[1]))));
     const catKeys = ["board", "ten", "hex", "bomb", "ladder", "survive", "pyramid", "map"].map((id) => ["g:" + id, id === "hex" ? "فريقين بس" : ""]);
     const miniKeys = window.MINI.LIST.map((m) => ["m:" + m.id]);
-    const NOCAT = ["g:move", "g:fib", "g:rank", "g:case", "g:story"];
+    const NOCAT = ["g:move", "g:fib", "g:rank", "g:case", "g:story", "g:odd"];
     const usesCats = pick.some((k) => k.startsWith("g:") && !NOCAT.includes(k));
     const noCats = usesCats && !(V.cats || []).length;
     const dice = () => {
@@ -846,7 +847,7 @@
         h("div", { class: "cd-counts" },
           group("ألعاب الأقسام", catKeys),
           group("تحديات سريعة", miniKeys, "أفضل لاعب بكل فريق يمثّله"),
-          group("ألعاب الغرفة", [["g:fib", "كذب واكشف"], ["g:rank", "خمّن المعيار"], ["g:case", "لغز"], ["g:story", "قصة و3 أسئلة"], ["g:move", MOVE_ROUNDS + " أوامر"]], "كل واحد بجواله، بدون أقسام")),
+          group("ألعاب الغرفة", [["g:fib", "كذب واكشف"], ["g:rank", "خمّن المعيار"], ["g:case", "لغز"], ["g:story", "قصة و3 أسئلة"], ["g:odd", "اكشف الدخيل"], ["g:move", MOVE_ROUNDS + " أوامر"]], "كل واحد بجواله، بدون أقسام")),
         order,
         h("div", { class: "cd-cats" + (usesCats ? "" : " off") },
           h("h4", { class: "cd-sub" }, "الأقسام"),
@@ -1574,6 +1575,125 @@
         h("p", { style: "margin:0;font-weight:700" }, R2.right.length ? "عرفوه: " + R2.right.join("، ") : "محد عرفه!"),
         R2.picks.length ? h("div", { class: "rg-done" }, R2.picks.map((x) => h("span", { class: x.i === R2.secret ? "ok" : "" }, x.n + ": " + g.crits[x.i]))) : null,
         isOwner() ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "rknext" }) }, last ? "شوف النتيجة" : "الجولة الجاية") : h("p", { class: "muted" }, "صاحب الغرفة يبدأ الجولة الجاية.")));
+    }
+    b.append(wrap, ownerBar());
+  };
+
+  /* ---------- مين الدخيل؟ ---------- */
+  // كلهم نفس السؤال إلا واحد ما يدري إنه الدخيل. سؤال كل لاعب مخفي بشفرة على رقمه (مثل الترتيب السري)،
+  // والأجوبة والأصوات ومين الدخيل تبقى عند صاحب الغرفة لين تنكشف.
+  const ODD_DEF = { id: "odd", name: "مين الدخيل؟" };
+  const ODD_ANS = 75000, ODD_TALK = 90000, ODD_VOTE = 35000;
+  MAKERS.odd = function () {
+    const g = { id: "odd", stage: "intro", round: 0, total: 5, pair: null, t: "", mask: {}, ps: [], q: null, answered: [], cards: null, voted: [], reveal: null, endsAt: null, turnTeam: null };
+    R.game = g;
+    let main = 0, odd = null, ans = {}, votes = {}, bag = [], twist = false;
+    const live = () => g.ps.filter((p) => R.players[p] && R.players[p].on);
+    function round() {
+      clearTimers();
+      const ps = roomPlayers(), deal = J.oddDeal();
+      g.round++;
+      const none = !twist && g.round > 1 && Math.random() < J.ODD_TWIST;
+      if (none) twist = true;
+      bag = bag.filter((p) => ps.includes(p));
+      if (!bag.length) bag = shuffle(ps);
+      odd = none ? null : bag.pop();
+      main = Math.random() < 0.5 ? 0 : 1;
+      g.pair = main === 0 ? [deal.main, deal.decoy] : [deal.decoy, deal.main];
+      g.t = deal.t; g.ps = ps; g.mask = {};
+      ps.forEach((p) => { g.mask[p] = ((p === odd ? 1 - main : main) + pidCode(p)) % 2; });   // ما ينقرا إلا عند صاحبه
+      ans = {}; votes = {};
+      Object.assign(g, { q: null, answered: [], cards: null, voted: [], reveal: null, stage: "answer", endsAt: Date.now() + ODD_ANS });
+      later(ODD_ANS, toTalk); broadcast();
+    }
+    function toTalk() {
+      if (g.stage !== "answer") return; clearTimers();
+      g.q = g.pair[main];
+      g.cards = shuffle(g.ps).map((p) => ({ p, n: pname(p), a: ans[p] || "" }));
+      g.stage = "talk"; g.endsAt = Date.now() + ODD_TALK; later(ODD_TALK, toVote); broadcast();
+    }
+    function toVote() { if (g.stage !== "talk") return; clearTimers(); g.stage = "vote"; g.endsAt = Date.now() + ODD_VOTE; later(ODD_VOTE, reveal); broadcast(); }
+    function reveal() {
+      if (g.stage !== "vote") return; clearTimers();
+      const list = Object.entries(votes).map(([v, to]) => ({ v, to }));
+      const r = J.oddGrade(g.ps, odd, list);
+      Object.entries(r.pts).forEach(([p, n]) => { if (n) addScore(teamOf(p), n); });
+      g.reveal = { odd, oddQ: odd == null ? "" : g.pair[1 - main], caught: r.caught, pts: r.pts, votes: list };
+      g.stage = "reveal"; g.endsAt = null; broadcast();
+    }
+    return {
+      act(p, a) {
+        const owner = p === R.owner;
+        if (a.k === "odnext" && owner && (g.stage === "intro" || g.stage === "reveal")) { if (g.round >= g.total) finish(); else round(); }
+        else if (a.k === "odans" && g.stage === "answer" && g.ps.includes(p)) {
+          const txt = String(a.text || "").trim().slice(0, 40); if (!txt) return;
+          ans[p] = txt; if (!g.answered.includes(p)) g.answered.push(p);
+          if (live().every((x) => ans[x])) toTalk(); else broadcast();
+        } else if (a.k === "odvote" && g.stage === "vote" && g.ps.includes(p) && votes[p] === undefined) {
+          const to = a.to === "none" ? null : a.to;
+          if (to !== null && (to === p || !g.ps.includes(to))) return;
+          votes[p] = to; g.voted.push(p);
+          if (live().every((x) => votes[x] !== undefined)) reveal(); else broadcast();
+        } else if (a.k === "odskip" && owner) { if (g.stage === "answer") toTalk(); else if (g.stage === "talk") toVote(); else if (g.stage === "vote") reveal(); }
+      }
+    };
+  };
+  let oddMine = { r: "", t: "" }, oddPick = { r: "", to: undefined }, oddFx = { deal: "", shown: "" };
+  VIEWS.odd = function (b, g) {
+    const wrap = h("div", { class: "rg-wrap" }), rk = V.code + g.round, head = "الجولة " + g.round + " من " + g.total;
+    const inR = (g.ps || []).includes(pid);
+    const myQ = inR && g.pair && g.mask[pid] != null ? g.pair[((g.mask[pid] - pidCode(pid)) % 2 + 2) % 2] : null;
+    const nameOf = (p) => { const c = (g.cards || []).find((x) => x.p === p); return c ? c.n : (V.players[p] || {}).name || ""; };
+    const rows = () => (g.cards || []).map((c) => ({ k: c.p, n: c.n + (c.p === pid ? " (أنت)" : ""), a: c.a }));
+    const skip = (txt) => (isOwner() ? h("button", { class: "btn btn-soft btn-sm", type: "button", style: "justify-self:start", onclick: () => send({ k: "odskip" }) }, txt) : "");
+    if (g.stage === "intro") {
+      wrap.append(introPanel(ODD_DEF, ["كلكم يجيكم نفس السؤال، إلا واحد يجيه سؤال ثاني قريب منه. وهو نفسه ما يدري!", "كل واحد يكتب جوابه بالسر، وبعدين تنكشف الأجوبة مع السؤال الأصلي.", "ناقشوا وصوّتوا مين الدخيل. وأحياناً… ما فيه دخيل أصلاً 😏", "كشفته: +100 · الدخيل: +100 عن كل صوت راح لغيره، و+100 لو فلت."], "ابدأ الجولة الأولى", "odnext"));
+    } else if (g.stage === "answer") {
+      const mine = oddMine.r === rk ? oddMine.t : "";
+      const panel = h("div", { class: "panel" }, timerLine(head, g.left));
+      if (myQ) {
+        const inp = h("input", { class: "input", id: "od-in", placeholder: J.oddHint(g.t), autocomplete: "off", maxlength: "40" });
+        panel.append(h("div", { class: "odd-secret" }, h("small", {}, "🤫 سؤالك، لا تقوله لأحد"), h("p", { class: "rg-q" }, myQ)),
+          h("form", { class: "field", onsubmit: (e) => { e.preventDefault(); const v = inp.value.trim(); if (!v) return; oddMine = { r: rk, t: v }; send({ k: "odans", text: v }); inp.value = ""; } },
+            h("label", { for: "od-in" }, mine ? "تقدر تغيّر جوابك" : "جوابك (محد يشوفه لين تنكشف الأجوبة)"),
+            h("div", { class: "q-row", style: "flex-wrap:nowrap" }, inp, h("button", { class: "btn btn-gold", type: "submit" }, "أرسل"))));
+        if (mine && g.answered.includes(pid)) panel.append(h("p", { class: "feed ok" }, "وصل جوابك: «" + mine + "»"));
+      } else panel.append(h("p", { class: "muted" }, "تتفرج هالجولة، وتدخل معهم الجولة الجاية."));
+      panel.append(h("p", { class: "muted", style: "margin:0" }, "جاوبوا: " + g.answered.length + " من " + g.ps.length), nameChips(g.answered));
+      wrap.append(panel, skip("كفاية، اكشفوا الأجوبة"));
+    } else if (g.stage === "talk") {
+      const meOdd = myQ != null && myQ !== g.q, deal = oddFx.deal !== rk;
+      oddFx.deal = rk;
+      wrap.append(h("div", { class: "panel" }, timerLine(head + " · ناقشوا", g.left),
+        h("p", { class: "rg-head" }, "السؤال الأصلي كان:"), h("p", { class: "rg-q" }, g.q),
+        myQ != null ? h("p", { class: "odd-me" + (meOdd ? " bad" : "") }, meOdd ? "😈 سؤالك كان غير: «" + myQ + "». أنت الدخيل! دافع عن جوابك." : "👍 سؤالك نفسه. دوّر على اللي جوابه ما يركب.") : null,
+        J.oddCards(rows(), { deal }),
+        h("p", { class: "muted", style: "margin:0" }, "يمكن فيه دخيل… ويمكن ما فيه!")), skip("خلاص، صوّتوا"));
+    } else if (g.stage === "vote") {
+      const myV = oddPick.r === rk ? oddPick.to : undefined, done = g.voted.includes(pid) || myV !== undefined, can = inR && !done;
+      const cast = (to) => { oddPick = { r: rk, to }; send({ k: "odvote", to: to == null ? "none" : to }); render(); };
+      wrap.append(h("div", { class: "panel" }, timerLine(head + " · مين الدخيل؟", g.left),
+        h("p", { class: "muted", style: "margin:0" }, "السؤال الأصلي: " + g.q),
+        J.oddCards(rows(), { pick: myV, self: pid, locked: !can, onPick: cast }),
+        h("button", { class: "odd-none", type: "button", "aria-pressed": myV === null ? "true" : "false", disabled: !can || null, onclick: () => cast(null) }, "🤷 ما فيه دخيل، كلنا نفس السؤال"),
+        h("p", { class: "muted", style: "margin:0" }, done ? "وصل صوتك. استنوا الباقين." : inR ? "اضغط على اللي تشك فيه." : "تتفرج على التصويت."), nameChips(g.voted)), skip("اكشفوا الدخيل"));
+    } else if (g.stage === "reveal") {
+      const R2 = g.reveal, last = g.round >= g.total, seen = oddFx.shown === rk;
+      const vmap = new Map(), noneBy = [];
+      R2.votes.forEach(({ v, to }) => { if (to == null) noneBy.push(nameOf(v)); else { if (!vmap.has(to)) vmap.set(to, []); vmap.get(to).push(nameOf(v)); } });
+      const gains = Object.entries(R2.pts).filter(([, n]) => n > 0).map(([p, n]) => ({ n: nameOf(p), g: n }));
+      if (!seen) {
+        oddFx.shown = rk;
+        const my = R2.pts[pid] || 0;
+        setTimeout(() => { if (my >= 200) { sfx.win(); J.confetti(); } else if (my > 0) sfx.good(); else if (inR) sfx.bad(); }, 1500);
+      }
+      wrap.append(h("div", { class: "panel" }, h("p", { class: "rg-head" }, head),
+        J.oddVerdict({ name: R2.odd == null ? null : nameOf(R2.odd), oddQ: R2.oddQ, caught: R2.caught, seen }),
+        h("div", { class: "odd-after" + (seen ? " seen" : "") },
+          J.oddCards(rows(), { votes: vmap, odd: R2.odd }),
+          noneBy.length ? h("p", { class: "muted", style: "margin:0" }, "قالوا ما فيه دخيل: " + noneBy.join("، ")) : null,
+          h("div", { class: "rg-done" }, gains.length ? gains.map((x) => h("span", { class: "ok" }, x.n + " ", h("b", { dir: "ltr" }, "+" + x.g))) : h("span", {}, "محد كسب هالجولة")),
+          isOwner() ? h("button", { class: "btn btn-gold", type: "button", style: "justify-self:start", onclick: () => send({ k: "odnext" }) }, last ? "شوف النتيجة" : "الجولة الجاية") : h("p", { class: "muted" }, "صاحب الغرفة يبدأ الجولة الجاية."))));
     }
     b.append(wrap, ownerBar());
   };

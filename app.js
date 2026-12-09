@@ -268,6 +268,9 @@
 
   ART.mix = () => `<svg viewBox="0 0 320 150" aria-hidden="true"><g transform="rotate(-8 120 80)"><rect x="70" y="30" width="96" height="120" rx="12" class="f-text"/><text x="118" y="104" text-anchor="middle" class="f-bg svg-t" font-size="58">؟</text></g><g transform="rotate(8 200 80)"><rect x="152" y="24" width="96" height="120" rx="12" class="f-gold"/><path d="M206 44l-26 42h20l-6 38 28-48h-20z" class="f-bg"/></g></svg>`;
 
+  // مين الدخيل: كروت كلها «؟» وواحد مختلف طالع من الصف
+  ART.odd = () => { let s = ""; for (let i = 0; i < 5; i++) { const x = 30 + i * 54, odd = i === 3; s += `<g transform="rotate(${odd ? 9 : (i - 2) * 2} ${x + 22} 80)"><rect x="${x}" y="${odd ? 28 : 44}" width="44" height="62" rx="10" class="${odd ? "f-coral" : "f-raised"}"/><text x="${x + 22}" y="${odd ? 69 : 85}" text-anchor="middle" font-size="26" class="${odd ? "f-bg" : "f-muted"} svg-t">${odd ? "!" : "؟"}</text></g>`; } return `<svg viewBox="0 0 320 150" aria-hidden="true">${s}<path d="M36 126h248" stroke-width="5" stroke-linecap="round" class="s-muted"/></svg>`; };
+
   /* ---------- scores ---------- */
   function addScore(i, n) { if (!S.teams[i]) return; S.teams[i].score += n; save(); renderScores(); }
   function scoreChip(i, interactive) {
@@ -440,6 +443,7 @@
     { id: "pyramid", name: "الهرم", c: "var(--sky)", desc: "7 مراحل ووقت واحد للكل. اللي بالقمة لحاله آخر الوقت يفوز.", tags: ["2-4 فرق", "سباق"], fresh: true, start: startPyramid },
     { id: "story", name: "ركّز معي", c: "var(--sky)", desc: "قصة من كتب التراث تقرونها في 3 دقائق، بعدها 3 أسئلة عنها.", tags: ["2-4 فرق", "تركيز"], fresh: true, start: startStory },
     { id: "map", name: "سيطر على الخريطة", c: "var(--coral)", desc: "كل جواب صح يعطيكم منطقة، وتقدرون تهاجمون أرض الخصم.", tags: ["2-4 فرق", "استراتيجية", "صعبة"], fresh: true, start: () => startMap() },
+    { id: "odd", name: "مين الدخيل؟", c: "var(--teal)", desc: "كلكم نفس السؤال إلا واحد، وهو نفسه ما يدري. جاوبوا بالسر واكشفوه.", tags: ["3-12 لاعب", "خداع وكشف"], fresh: true, start: startOdd },
     { id: "mix", name: "الخلطة", c: "var(--gold)", desc: "9 جولات: جولتين أسئلة ثم تحدي، والأسئلة تصعب مع الوقت.", tags: ["2-4 فرق", "أسئلة + تحديات"], fresh: true, start: startMix },
     { id: "mini", name: "تحديات سريعة", c: "var(--teal)", desc: "ألعاب مهارة بدون أسئلة: سرعة، ذاكرة، تركيز. الأفضل ياخذ الجولة.", tags: ["2-4 فرق", "مهارة"], fresh: true, start: () => startMini(null) }
   ];
@@ -1626,6 +1630,176 @@
     render();
   }
 
+  /* ---------- 10. مين الدخيل؟ ---------- */
+  // كلهم نفس السؤال إلا واحد، وهو نفسه ما يدري. يكتبون أجوبتهم بالسر، تنكشف مع السؤال الأصلي، يتناقشون ويصوّتون.
+  // وأحياناً ما فيه دخيل أصلاً. الدوال المشتركة هنا تستخدمها الغرفة بعد (online.js).
+  const ODD_TWIST = 0.15, ODD_TALK = 90;
+  function oddDeal() {
+    const all = window.ODD || [];
+    let used = store.get("oddUsed", []).filter((i) => i < all.length);
+    if (used.length >= all.length) used = [];
+    const i = pick(all.map((_, k) => k).filter((k) => !used.includes(k)));
+    used.push(i); store.set("oddUsed", used);
+    const x = all[i], sw = Math.random() < 0.5;
+    return { main: sw ? x.b : x.a, decoy: sw ? x.a : x.b, t: x.t || "" };
+  }
+  const oddHint = (t) => ({ n: "اكتب رقم", p: "اكتب اسم واحد من الجالسين" })[t] || "جوابك بكلمة أو كلمتين";
+  // votes: [{ v: المصوّت, to: المتهم، أو null يعني «ما فيه دخيل» }]
+  function oddGrade(keys, odd, votes) {
+    const pts = {}, tally = new Map();
+    keys.forEach((k) => (pts[k] = 0));
+    votes.forEach(({ v, to }) => { const k = to == null ? "none" : to; if (!tally.has(k)) tally.set(k, []); tally.get(k).push(v); });
+    if (odd == null) votes.forEach(({ v, to }) => { if (to == null) pts[v] += 150; });
+    else votes.forEach(({ v, to }) => { if (v === odd) return; if (to === odd) pts[v] += 100; else pts[odd] += 100; });
+    const got = odd == null ? 0 : (tally.get(odd) || []).length;
+    const other = Math.max(0, ...[...tally].filter(([k]) => k !== odd).map(([, l]) => l.length));
+    const caught = odd != null && got > other;
+    if (odd != null && !caught) pts[odd] += 100;   // فلت منهم
+    return { pts, caught };
+  }
+  // كروت الأجوبة: للعرض، أو أزرار تصويت (onPick)، أو مع الأصوات بعد الكشف (votes)
+  function oddCards(rows, o) {
+    o = o || {};
+    return h("div", { class: "odd-cards" + (o.deal ? " deal" : "") }, rows.map((r, i) => {
+      const vs = o.votes ? o.votes.get(r.k) || [] : [];
+      const kids = [h("span", { class: "nm" }, r.n), h("span", { class: "an" }, r.a || "—"),
+        vs.length ? h("b", { class: "cnt num" }, vs.length) : null,
+        vs.length ? h("span", { class: "vt" }, vs.map((v) => h("span", {}, v))) : null];
+      const cls = "odd-card" + (o.odd != null && r.k === o.odd ? " is-odd" : "");
+      return o.onPick
+        ? h("button", { class: cls, type: "button", style: "--i:" + i, "aria-pressed": o.pick === r.k ? "true" : "false", disabled: r.k === o.self || o.locked || null, onclick: () => o.onPick(r.k) }, kids)
+        : h("div", { class: cls, style: "--i:" + i }, kids);
+    }));
+  }
+  // الكشف: «والدخيل هو…» وبعدها الاسم (seen: انعرض قبل، فبدون حركة)
+  function oddVerdict(o) {
+    return h("div", { class: "odd-verdict" + (o.seen ? " seen" : "") },
+      h("p", { class: "sus" }, "والدخيل هو…"),
+      o.name == null
+        ? [h("p", { class: "who" }, "ما فيه دخيل! 😱"), h("p", { class: "more" }, "كلكم جاكم نفس السؤال.")]
+        : [h("p", { class: "who" }, o.name), h("p", { class: "more" }, "سؤال الدخيل: ", h("b", {}, o.oddQ)),
+          h("p", { class: "more odd-flag " + (o.caught ? "ok" : "bad") }, o.caught ? "انكشف! 🎯" : "فلت منكم! 😈")]);
+  }
+
+  // شاشة وحدة: جوال واحد يتمرّر. كل واحد يشوف سؤاله ويكتب جوابه، وبعدين التصويت بالسر بنفس الطريقة
+  function startOdd() {
+    G.noTeams = true; setTurn(null);
+    const names = store.get("players", ["لاعب 1", "لاعب 2", "لاعب 3", "لاعب 4"]).slice(0, 12);
+    while (names.length < 3) names.push("لاعب " + (names.length + 1));
+    const st = { players: names.map((n) => ({ name: n, pts: 0 })), total: store.get("oddRounds", 5), round: 0, phase: "setup", deal: null, odd: null, i: 0, ans: [], votes: [], res: null, bag: [], twist: false, dealt: false, shown: false };
+    const savePlayers = () => store.set("players", st.players.map((p) => p.name));
+    const n = () => st.players.length;
+    const qOf = (i) => (i === st.odd ? st.deal.decoy : st.deal.main);
+    const cards = (self) => st.players.map((p, i) => ({ k: i, n: p.name + (i === self ? " (أنت)" : ""), a: st.ans[i] }));
+    const head = () => h("p", { class: "rg-head" }, "الجولة " + st.round + " من " + st.total);
+
+    function newRound() {
+      st.round++;
+      st.deal = oddDeal();
+      const none = !st.twist && st.round > 1 && Math.random() < ODD_TWIST;
+      if (none) st.twist = true;
+      if (!st.bag.length) st.bag = shuffle(st.players.map((_, i) => i));
+      st.odd = none ? null : st.bag.pop();
+      st.ans = st.players.map(() => ""); st.votes = st.players.map(() => undefined);
+      st.i = 0; st.res = null; st.dealt = false; st.shown = false; st.phase = "pass";
+      sfx.click(); render();
+    }
+    function grade() {
+      st.res = oddGrade(st.players.map((_, i) => i), st.odd, st.votes.map((to, v) => ({ v, to: to == null ? null : to })));
+      st.players.forEach((p, i) => (p.pts += st.res.pts[i] || 0));
+      st.phase = "result";
+    }
+
+    function setupView() {
+      const plist = h("div", { class: "players" });
+      st.players.forEach((p, i) => {
+        const inp = h("input", { id: "odd-p-" + i, value: p.name, maxlength: "16", "aria-label": "اسم اللاعب " + (i + 1) });
+        inp.oninput = () => { p.name = inp.value.trim() || "لاعب " + (i + 1); savePlayers(); };
+        plist.append(h("div", { class: "player-row" }, inp,
+          n() > 3 ? h("button", { class: "icon-btn", type: "button", "aria-label": "احذف " + p.name, html: ICON.trash, onclick: () => { st.players.splice(i, 1); savePlayers(); render(); } }) : null));
+      });
+      return [
+        h("div", { class: "panel", style: "text-align:center;align-items:center" },
+          h("div", { class: "art", style: "width:min(260px,70vw)", html: ART.odd() }),
+          h("p", { style: "margin:0;max-width:34em" }, "كلكم يجيكم نفس السؤال، إلا واحد يجيه سؤال ثاني قريب منه. وهو نفسه ما يدري!"),
+          h("p", { style: "margin:0;max-width:34em" }, "مرّروا الجوال: كل واحد يشوف سؤاله ويكتب جوابه بالسر. بعدين تنكشف الأجوبة مع السؤال الأصلي، وتصوّتون مين الدخيل."),
+          h("p", { style: "margin:0;max-width:34em" }, "وأحياناً… ما فيه دخيل أصلاً 😏"),
+          h("p", { class: "muted", style: "margin:0;font-size:.9rem;max-width:34em" }, "كشفته: +100 · الدخيل: +100 عن كل صوت راح لغيره، و+100 لو فلت · «ما فيه دخيل» وطلع صح: +150"),
+          seg("عدد الجولات", st.total, [[3, "3"], [5, "5"], [8, "8"]], (v) => { st.total = v; store.set("oddRounds", v); render(); })),
+        h("div", { class: "panel" }, h("h3", { style: "font-size:1.4rem" }, "اللاعبين"), plist,
+          n() < 12 ? h("button", { class: "add-team", type: "button", onclick: () => { st.players.push({ name: "لاعب " + (n() + 1), pts: 0 }); savePlayers(); render(); } }, "+ أضف لاعب") : null,
+          h("p", { class: "muted", style: "margin:0;font-size:.88rem" }, "لكل واحد جوال؟ العبوها بالغرفة، وكل واحد يجاوب من جواله.")),
+        h("button", { class: "btn btn-gold", type: "button", style: "justify-self:center;min-width:220px", disabled: n() < 3 || null, onclick: newRound }, "ابدأ")
+      ];
+    }
+    function passView() {
+      const voting = st.phase === "vpass", p = st.players[st.i];
+      return h("div", { class: "panel odd-pass" }, head(),
+        h("p", { class: "muted", style: "margin:0;font-weight:700" }, voting ? "التصويت بالسر. مرّروا الجوال لـ" : "مرّروا الجوال لـ"),
+        h("p", { class: "who" }, p.name),
+        h("p", { class: "muted", style: "margin:0" }, voting ? "محد يشوف صوتك غيرك." : "🤫 لا تخلي أحد يشوف الشاشة."),
+        h("button", { class: "btn btn-gold", type: "button", "data-autofocus": true, onclick: () => { sfx.click(); st.phase = voting ? "vote" : "peek"; render(); } }, "أنا " + p.name + (voting ? "، بصوّت" : "، ورّني سؤالي")),
+        h("p", { class: "muted num", style: "margin:0;font-size:.85rem" }, (st.i + 1) + " من " + n()));
+    }
+    function peekView() {
+      const p = st.players[st.i], last = st.i + 1 >= n();
+      const inp = h("input", { class: "input", id: "odd-ans", placeholder: oddHint(st.deal.t), autocomplete: "off", maxlength: "40", "data-autofocus": true });
+      const go = () => {
+        const v = inp.value.trim();
+        if (!v) { toast("اكتب جوابك أول"); inp.focus(); return; }
+        st.ans[st.i] = v; sfx.click(); st.i++;
+        st.phase = st.i < n() ? "pass" : "talk"; render();
+      };
+      return h("div", { class: "panel" }, head(),
+        h("div", { class: "odd-secret" }, h("small", {}, "🤫 سؤالك يا " + p.name), h("p", { class: "rg-q" }, qOf(st.i))),
+        h("form", { class: "field", onsubmit: (e) => { e.preventDefault(); go(); } },
+          h("label", { for: "odd-ans" }, "اكتب جوابك بالسر"),
+          h("div", { class: "q-row", style: "flex-wrap:nowrap" }, inp, h("button", { class: "btn btn-gold", type: "submit" }, last ? "خلصت ←" : "خبّه ومرّر ←"))));
+    }
+    function talkView() {
+      const t = makeTimer(ODD_TALK), first = !st.dealt;
+      st.dealt = true; t.start();
+      if (first) sfx.good();
+      return h("div", { class: "panel" }, head(),
+        h("p", { class: "rg-head" }, "السؤال الأصلي كان:"), h("p", { class: "rg-q" }, st.deal.main),
+        h("p", { style: "margin:0" }, "واحد منكم جاه سؤال ثاني… أو يمكن لا 😏 ناقشوا: جواب مين ما يركب؟"),
+        oddCards(cards(), { deal: first }),
+        h("div", { class: "q-row split" }, t.el, h("button", { class: "btn btn-gold", type: "button", onclick: () => { stopTimers(); st.i = 0; st.phase = "vpass"; render(); } }, "يلا نصوّت ←")));
+    }
+    function voteView() {
+      const me = st.i, p = st.players[me];
+      const cast = (k) => { st.votes[me] = k; sfx.click(); st.i++; if (st.i < n()) st.phase = "vpass"; else grade(); render(); };
+      return h("div", { class: "panel" }, head(),
+        h("p", { class: "rg-q", style: "font-size:1.45rem" }, "مين الدخيل يا " + p.name + "؟"),
+        h("p", { class: "muted", style: "margin:0" }, "السؤال الأصلي: " + st.deal.main),
+        oddCards(cards(me), { self: me, onPick: cast }),
+        h("button", { class: "odd-none", type: "button", onclick: () => cast(null) }, "🤷 ما فيه دخيل، كلنا نفس السؤال"));
+    }
+    function resultView() {
+      const r = st.res, last = st.round >= st.total, seen = st.shown;
+      const vmap = new Map(), noneBy = [];
+      st.votes.forEach((to, v) => { const nm = st.players[v].name; if (to == null) noneBy.push(nm); else { if (!vmap.has(to)) vmap.set(to, []); vmap.get(to).push(nm); } });
+      const gains = st.players.map((p, i) => ({ n: p.name, g: r.pts[i] || 0 })).filter((x) => x.g > 0);
+      if (!seen) { st.shown = true; setTimeout(() => { if (st.odd == null) sfx.good(); else if (r.caught) { sfx.win(); confetti(); } else sfx.boom(); }, 1500); }
+      return h("div", { class: "panel" }, head(),
+        oddVerdict({ name: st.odd == null ? null : st.players[st.odd].name, oddQ: st.odd == null ? "" : st.deal.decoy, caught: r.caught, seen }),
+        h("div", { class: "odd-after" + (seen ? " seen" : "") },
+          oddCards(cards(), { votes: vmap, odd: st.odd }),
+          noneBy.length ? h("p", { class: "muted", style: "margin:0" }, "قالوا ما فيه دخيل: " + noneBy.join("، ")) : null,
+          h("div", { class: "rg-done" }, gains.length ? gains.map((x) => h("span", { class: "ok" }, x.n + " ", h("b", { dir: "ltr" }, "+" + x.g))) : h("span", {}, "محد كسب هالجولة")),
+          h("div", { class: "q-row" }, h("button", { class: "btn btn-gold", type: "button", onclick: () => (last ? G.results() : newRound()) }, last ? "شوف النتيجة" : "الجولة الجاية"))));
+    }
+    function render() {
+      const b = body(); b.innerHTML = "";
+      const w = h("div", { class: "rg-wrap" });
+      const v = st.phase === "setup" ? setupView() : st.phase === "pass" || st.phase === "vpass" ? passView() : st.phase === "peek" ? peekView() : st.phase === "talk" ? talkView() : st.phase === "vote" ? voteView() : resultView();
+      w.append(...[].concat(v)); b.append(w);
+      const f = b.querySelector("[data-autofocus]"); if (f) setTimeout(() => f.focus({ preventScroll: true }), 40);
+    }
+    G.results = () => showResults(st.players.map((p, i) => ({ name: p.name, s: p.pts, label: p.pts + " نقطة", c: tc(i % 4) })).sort((a, b) => b.s - a.s));
+    render();
+  }
+
   // bomb overrides the results screen
   $("#endGame").onclick = () => (G.results ? G.results() : showResults());
 
@@ -1636,5 +1810,5 @@
   renderSound(); heroHex(); renderTeams(); renderCats(); renderGames(); renderScreens(); renderScores();
 
   /* shared with online.js */
-  window.J = { h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, renderMinis, MIX_PLAN, MIX_PTS, mixLvl, mixTrack, storyDeal, storyBuild, storyGrade, storyPts, storyText, storyQ, storyReview, STORY_READ, MAP, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
+  window.J = { h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, renderMinis, MIX_PLAN, MIX_PTS, mixLvl, mixTrack, storyDeal, storyBuild, storyGrade, storyPts, storyText, storyQ, storyReview, STORY_READ, MAP, ODD_TWIST, oddDeal, oddHint, oddGrade, oddCards, oddVerdict, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
 })();
