@@ -1700,7 +1700,7 @@
   };
 
   /* ---------- تقاسم ولا تخون؟ ---------- */
-  // قرار كل واحد ورهان كل واحد يبقون عند صاحب الغرفة لين الكشف. الكل يشوف بس مين قفّل قراره ومين راهن.
+  // قرار كل واحد وتوقع كل واحد يبقون عند صاحب الغرفة لين الكشف. الكل يشوف بس مين قفّل قراره ومين توقع.
   const SPLIT_DEF = { id: "split", name: "تقاسم ولا تخون؟" };
   const SP_Q = J.SPLIT_Q * 1000, SP_TALK = J.SPLIT_TALK * 1000, SP_LAST = 20000, SP_FIN = J.SPLIT_FTALK * 1000, SP_VS = 4500;
   MAKERS.split = function () {
@@ -1815,12 +1815,12 @@
     const nextBtn = (txt) => (isOwner() ? h("button", { class: "btn btn-gold", type: "button", style: "justify-self:start", onclick: () => send({ k: "spnext" }) }, txt) : h("p", { class: "muted", style: "margin:0" }, "صاحب الغرفة يكمل."));
     const lockBtn = (sel, k, key) => h("button", { class: "btn btn-gold", type: "button", disabled: !sel || null, onclick: () => { spMine = { k: key, c: sel }; send({ k, c: sel }); } }, sel ? "قفّل قراري 🔒" : "اختار أول");
     if (g.stage === "intro") {
-      wrap.append(introPanel(SPLIT_DEF, ["كل جولة يطلع اثنين بالقرعة، يجاوبون 3 أسئلة مع بعض، وكل جواب صح يكبّر الكنز.", "بعدين يتفاوضون قدام الكل، وكل واحد يقرر من جواله بالسر: 🤝 أقاسم ولا 🗡️ آخذ الكل.", "🤝🤝 نص نص · 🗡️🤝 الخاين ياخذ الكل · 🗡️🗡️ الكنز يحترق 🔥", "الباقين يراهنون وش بيصير (" + J.plusTxt(J.SPLIT_BET) + " لو صدقوا). وآخر شي: الكل ضد الكل على كنز كبير."], "ابدأ الجولة الأولى", "spnext"));
+      wrap.append(introPanel(SPLIT_DEF, ["كل جولة يطلع اثنين بالقرعة، يجاوبون 3 أسئلة مع بعض، وكل جواب صح يكبّر الكنز.", "بعدين يتفاوضون قدام الكل، وكل واحد يقرر من جواله بالسر: 🤝 أقاسم ولا 🗡️ آخذ الكل.", "🤝🤝 نص نص · 🗡️🤝 الخاين ياخذ الكل · 🗡️🗡️ الكنز يحترق 🔥", "الباقين يتوقعون وش بيصير (" + J.plusTxt(J.SPLIT_BET) + " للتوقع الصح). وآخر شي: الكل ضد الكل على كنز كبير."], "ابدأ الجولة الأولى", "spnext"));
     } else if (g.stage === "vs") {
       wrap.append(h("div", { class: "panel sp-center" }, h("p", { class: "rg-head" }, head),
         h("p", { class: "muted", style: "margin:0;font-weight:700" }, "المواجهة"), vs(), grudge(),
         J.splitPotEl(g.pot, { label: "الكنز يبدأ من" }),
-        h("p", { style: "margin:0" }, inPair ? "جاوبوا 3 أسئلة مع بعض، وأول ضغطة منكم تنحسب. وبعدين… كل واحد يقرر لحاله 😏" : "يجاوبون 3 أسئلة مع بعض عشان يكبّرون الكنز، وبعدين تراهنون وش بيصير.")));
+        h("p", { style: "margin:0" }, inPair ? "جاوبوا 3 أسئلة مع بعض، وأول ضغطة منكم تنحسب. وبعدين… كل واحد يقرر لحاله 😏" : "يجاوبون 3 أسئلة مع بعض عشان يكبّرون الكنز، وبعدين تتوقعون وش بيصير.")));
     } else if (g.stage === "build") {
       const q = g.q, lk = g.qlock, can = inPair && !lk, qk = g.gid + ":" + q.n, fresh = lk && spFx.q !== qk;
       if (fresh) { spFx.q = qk; lk.ok ? sfx.good() : sfx.bad(); }
@@ -1845,11 +1845,11 @@
         if (!locked) panel.append(lockBtn(sel, "spc", rk));
       } else if (amIn) {
         const myBet = spBet.k === rk ? spBet.v : null;
-        panel.append(h("p", { class: "rg-head" }, "راهن: وش بيصير؟ (" + J.plusTxt(J.SPLIT_BET) + " لو صدقت، وتقدر تغيّر)"),
+        panel.append(h("p", { class: "rg-head" }, "وش تتوقع بيصير؟ (" + J.plusTxt(J.SPLIT_BET) + " لو صاب توقعك، وتقدر تغيّره)"),
           J.splitBets(J.splitBetOpts(nm(g.pair[0]), nm(g.pair[1])), myBet, (v) => { spBet = { k: rk, v }; send({ k: "spb", v }); render(); }));
       } else panel.append(h("p", { class: "muted" }, "تتفرج على المواجهة."));
       panel.append(h("p", { class: "muted", style: "margin:0" }, "قفّلوا قرارهم: " + g.picked.length + " من 2"), g.picked.length ? nameChips(g.picked) : null,
-        h("p", { class: "muted", style: "margin:0" }, "راهنوا: " + g.bet.length), g.bet.length ? nameChips(g.bet) : null);
+        h("p", { class: "muted", style: "margin:0" }, "توقّعوا: " + g.bet.length), g.bet.length ? nameChips(g.bet) : null);
       wrap.append(panel, skip(g.stage === "last" ? "اكشفوا الحين" : "خلاص، قرروا"));
     } else if (g.stage === "reveal") {
       const R2 = g.reveal, seen = spFx.shown === rk, at = J.splitAt(2, true), [a, b2] = g.pair;
@@ -1862,7 +1862,7 @@
         me = myC === "s" && oC === "s" ? ["", "🤝 قاسمت وقاسمك. " + J.plusTxt(R2.pts[pid])] : myC === "t" && oC === "s" ? ["", "😈 أخذت الكنز كله! " + J.plusTxt(R2.pts[pid])] : myC === "s" ? ["bad", "💔 قاسمت… وانطعنت. ولا شي."] : ["bad", "🔥 خنت، بس ما كنت لحالك. احترق الكنز."];
       } else {
         const mb = R2.bets.find((x) => x.k === pid);
-        if (mb) me = mb.v === R2.kind ? ["", "🎯 صدق رهانك! " + J.plusTxt(J.SPLIT_BET)] : ["bad", "رهانك ما صاب."];
+        if (mb) me = mb.v === R2.kind ? ["", "🎯 صاب توقعك! " + J.plusTxt(J.SPLIT_BET)] : ["bad", "توقعك ما صاب."];
       }
       wrap.append(h("div", { class: "panel" }, h("p", { class: "rg-head" }, head),
         J.splitCards([{ n: you(a), c: R2.a }, { n: you(b2), c: R2.b }], { seen, together: true }),
