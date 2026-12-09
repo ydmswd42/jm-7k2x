@@ -1010,6 +1010,81 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
 @keyframes oddPop { from { opacity: 0; transform: scale(.4) rotate(-6deg); } to { opacity: 1; transform: none; } }
 @keyframes oddPulse { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { .odd-cards.deal .odd-card, .odd-verdict *, .odd-after { animation: none; } }
+/* تقاسم ولا تخون؟ */
+.sp-center { text-align: center; align-items: center; }
+.sp-center > .sp-vs, .sp-center > .sp-pot, .sp-center > .sp-grudge, .sp-center > .q-row { align-self: stretch; }
+.sp-pot { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 12px 18px; border-radius: 18px; border: 1.5px solid color-mix(in srgb, var(--gold) 40%, transparent); background: linear-gradient(180deg, color-mix(in srgb, var(--gold) 14%, var(--surface)), var(--surface)); text-align: start; }
+.sp-pot .ic { width: 50px; flex: none; }
+.sp-pot .ic svg { display: block; width: 100%; height: auto; }
+.sp-pot small { display: block; font-size: .8rem; font-weight: 700; color: var(--muted); }
+.sp-pot b { display: block; font-size: 2rem; font-weight: 800; line-height: 1.1; color: var(--gold); }
+.sp-pot.big { padding-block: 16px; }
+.sp-pot.big .ic { width: 68px; }
+.sp-pot.big b { font-size: clamp(2.4rem, 9vw, 3.3rem); }
+.sp-pot.bump b { animation: spBump .65s cubic-bezier(.2, 1.6, .4, 1); }
+.sp-add { margin: 0; text-align: center; font-weight: 700; color: var(--muted); }
+.sp-add.gold { color: var(--gold); }
+.sp-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; text-align: center; }
+.sp-side { display: grid; gap: 4px; padding: 12px 8px; border-radius: 16px; background: var(--raised); }
+.sp-side b { font-family: var(--serif); font-size: clamp(1.25rem, 5vw, 1.8rem); font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.sp-side small { font-size: .8rem; font-weight: 700; color: var(--muted); }
+.sp-vs .x { font-weight: 800; color: var(--coral); }
+.sp-grudge { margin: 0; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--coral) 14%, var(--surface)); color: var(--coral); font-weight: 800; text-align: center; }
+.sp-rules { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; width: 100%; max-width: 34em; }
+.sp-rules li { padding: 8px 12px; border-radius: 12px; background: var(--bg-2); font-weight: 700; }
+.sp-choose { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.sp-c { display: grid; gap: 4px; justify-items: center; align-content: center; min-height: 150px; padding: 16px 10px; border-radius: 20px; border: 2.5px solid var(--line); background: var(--surface); color: var(--text); font: inherit; text-align: center; cursor: pointer; transition: transform .15s, border-color .15s, background-color .15s; }
+.sp-c .e { font-size: 2.6rem; line-height: 1.1; }
+.sp-c b { font-size: 1.3rem; font-weight: 800; }
+.sp-c small { font-size: .78rem; font-weight: 600; line-height: 1.4; color: var(--muted); }
+.sp-c:hover:not(:disabled) { transform: translateY(-2px); }
+.sp-c.share:hover:not(:disabled), .sp-c.share[aria-pressed="true"] { border-color: var(--good); }
+.sp-c.take:hover:not(:disabled), .sp-c.take[aria-pressed="true"] { border-color: var(--coral); }
+.sp-c.share[aria-pressed="true"] { background: color-mix(in srgb, var(--good) 14%, var(--surface)); }
+.sp-c.take[aria-pressed="true"] { background: color-mix(in srgb, var(--coral) 14%, var(--surface)); }
+.sp-c:disabled { cursor: default; }
+.sp-c:disabled:not([aria-pressed="true"]) { opacity: .45; }
+.sp-bets { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sp-bets button { min-height: 52px; padding: 6px 10px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); color: var(--text); font: inherit; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; cursor: pointer; }
+.sp-bets button:hover:not(:disabled) { border-color: var(--gold); }
+.sp-bets button[aria-pressed="true"] { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 16%, var(--surface)); }
+.sp-bet-row { display: grid; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sp-betres { display: grid; gap: 6px; }
+.sp-betres p { margin: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 8px 12px; border-radius: 12px; background: var(--bg-2); }
+.sp-betres p.rg-head { padding: 0; background: none; }
+.sp-betres p span { font-weight: 600; color: var(--muted); }
+.sp-betres p.hit { background: color-mix(in srgb, var(--good) 15%, var(--surface)); }
+.sp-betres p.hit b, .sp-betres p.hit span { color: var(--good); }
+.sp-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; }
+.sp-card { display: grid; gap: 8px; justify-items: center; width: 128px; perspective: 700px; }
+.sp-card .in { position: relative; width: 100%; aspect-ratio: 3 / 4; transform-style: preserve-3d; }
+.sp-cards.flip .sp-card .in { animation: spFlip .6s cubic-bezier(.3, 1.3, .5, 1) both; animation-delay: calc(1.8s + var(--i) * .25s); }
+.sp-cards.seen .sp-card .in { transform: rotateY(180deg); }
+.sp-card .face { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 6px; border-radius: 18px; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.sp-card .back { border: 3px solid var(--gold); background: repeating-linear-gradient(45deg, var(--gold) 0 10px, color-mix(in srgb, var(--gold) 78%, #000) 10px 20px); color: var(--gold-ink); font-family: var(--serif); font-size: 3rem; font-weight: 800; }
+.sp-card .front { transform: rotateY(180deg); border: 3px solid var(--good); background: color-mix(in srgb, var(--good) 12%, var(--surface)); }
+.sp-card.take .front { border-color: var(--coral); background: color-mix(in srgb, var(--coral) 14%, var(--surface)); }
+.sp-card .front .e { font-size: 2.8rem; line-height: 1; }
+.sp-card .front b { font-size: 1.2rem; font-weight: 800; color: var(--good); }
+.sp-card.take .front b { color: var(--coral); }
+.sp-card .nm { font-weight: 700; text-align: center; overflow-wrap: anywhere; }
+.sp-cards.many .sp-card { width: 92px; }
+.sp-cards.many .sp-card .back { font-size: 2.2rem; }
+.sp-cards.many .sp-card .front .e { font-size: 2rem; }
+.sp-cards.many .sp-card .front b { font-size: 1rem; }
+.sp-verdict { display: grid; gap: 4px; justify-items: center; text-align: center; animation: oddPop .7s cubic-bezier(.2, 1.5, .4, 1) var(--d, 2.3s) both; }
+.sp-verdict p { margin: 0; }
+.sp-verdict .big { font-family: var(--serif); font-size: clamp(2rem, 7.5vw, 3rem); font-weight: 800; line-height: 1.2; }
+.sp-verdict.ok .big { color: var(--good); }
+.sp-verdict.bad .big, .sp-verdict.burn .big { color: var(--coral); }
+.sp-verdict .more { font-weight: 700; font-size: 1.1rem; }
+.sp-after { display: grid; gap: 14px; animation: oddDeal .5s var(--d2, 3s) both; }
+.sp-verdict.seen, .sp-after.seen { animation: none; }
+.sp-board span b { color: var(--gold); }
+@keyframes spFlip { from { transform: rotateY(0); } to { transform: rotateY(180deg); } }
+@keyframes spBump { 40% { transform: scale(1.35); } }
+@media (max-width: 420px) { .sp-c { min-height: 128px; } .sp-c .e { font-size: 2.2rem; } .sp-bets { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .sp-cards.flip .sp-card .in { animation: none; transform: rotateY(180deg); } .sp-verdict, .sp-after, .sp-pot.bump b { animation: none; } }
 .case-intro { font-size: 1.08rem; line-height: 1.9; }
 .case-sus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .case-sus button { display: grid; gap: 2px; padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); text-align: start; color: var(--text); }
@@ -1129,7 +1204,7 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
               </a>
             </div>
             <div class="hero-facts">
-              <div><b class="num count" data-to="15">15</b><span>لعبة</span></div>
+              <div><b class="num count" data-to="16">16</b><span>لعبة</span></div>
               <div><b class="num count" data-to="13">13</b><span>تحدي سريع</span></div>
               <div><b class="num count" data-to="51">51</b><span>قسم</span></div>
               <div><b class="num count" data-to="2000" data-plus="1">+2000</b><span>سؤال</span></div>
@@ -1418,13 +1493,13 @@ window.addEventListener("error", function (e) {
 <script src="q11.js?v=1"></script>
 <script src="icons.js?v=2"></script>
 <script src="screen-data.js?v=2"></script>
-<script src="app.js?v=19"></script>
+<script src="app.js?v=20"></script>
 <script src="minigames.js?v=7"></script>
 <script src="room-data.js?v=2"></script>
 <script src="fib-data.js?v=1"></script>
 <script src="story-data.js?v=3"></script>
 <script src="odd-data.js?v=1"></script>
-<script src="online.js?v=20"></script>
+<script src="online.js?v=21"></script>
 <!-- motion layer: loads last so the games work even if these CDNs are slow -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>

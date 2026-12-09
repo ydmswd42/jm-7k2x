@@ -271,6 +271,9 @@
   // مين الدخيل: كروت كلها «؟» وواحد مختلف طالع من الصف
   ART.odd = () => { let s = ""; for (let i = 0; i < 5; i++) { const x = 30 + i * 54, odd = i === 3; s += `<g transform="rotate(${odd ? 9 : (i - 2) * 2} ${x + 22} 80)"><rect x="${x}" y="${odd ? 28 : 44}" width="44" height="62" rx="10" class="${odd ? "f-coral" : "f-raised"}"/><text x="${x + 22}" y="${odd ? 69 : 85}" text-anchor="middle" font-size="26" class="${odd ? "f-bg" : "f-muted"} svg-t">${odd ? "!" : "؟"}</text></g>`; } return `<svg viewBox="0 0 320 150" aria-hidden="true">${s}<path d="M36 126h248" stroke-width="5" stroke-linecap="round" class="s-muted"/></svg>`; };
 
+  // تقاسم ولا تخون: ورقة «½» وورقة خنجر فوق صندوق الكنز
+  ART.split = () => `<svg viewBox="0 0 320 150" aria-hidden="true"><g transform="rotate(-11 104 64)"><rect x="70" y="16" width="68" height="92" rx="12" class="f-teal"/><text x="104" y="76" text-anchor="middle" font-size="40" class="f-bg svg-t">½</text></g><g transform="rotate(11 216 64)"><rect x="182" y="16" width="68" height="92" rx="12" class="f-coral"/><path d="M216 30 l8 13 v31 h-16 v-31z" class="f-bg"/><rect x="201" y="74" width="30" height="7" rx="3" class="f-bg"/><rect x="211.5" y="81" width="9" height="17" rx="3" class="f-bg"/></g><path d="M124 112 q0 -24 36 -24 q36 0 36 24z" class="f-gold" opacity=".75"/><rect x="122" y="108" width="76" height="36" rx="7" class="f-gold"/><rect x="122" y="108" width="76" height="7" class="f-line"/><rect x="153" y="112" width="14" height="15" rx="3" class="f-raised"/></svg>`;
+
   /* ---------- scores ---------- */
   function addScore(i, n) { if (!S.teams[i]) return; S.teams[i].score += n; save(); renderScores(); }
   function scoreChip(i, interactive) {
@@ -444,6 +447,7 @@
     { id: "story", name: "ركّز معي", c: "var(--sky)", desc: "قصة من كتب التراث تقرونها في 3 دقائق، بعدها 3 أسئلة عنها.", tags: ["2-4 فرق", "تركيز"], fresh: true, start: startStory },
     { id: "map", name: "سيطر على الخريطة", c: "var(--coral)", desc: "كل جواب صح يعطيكم منطقة، وتقدرون تهاجمون أرض الخصم.", tags: ["2-4 فرق", "استراتيجية", "صعبة"], fresh: true, start: () => startMap() },
     { id: "odd", name: "مين الدخيل؟", c: "var(--teal)", desc: "كلكم نفس السؤال إلا واحد، وهو نفسه ما يدري. جاوبوا بالسر واكشفوه.", tags: ["3-12 لاعب", "خداع وكشف"], fresh: true, start: startOdd },
+    { id: "split", name: "تقاسم ولا تخون؟", c: "var(--gold)", desc: "اثنين يجمعون كنز مع بعض، وبعدين كل واحد يقرر بالسر: يقاسم ولا ياخذه كله؟ والباقين يراهنون.", tags: ["3-12 لاعب", "ثقة وخيانة"], fresh: true, start: startSplit },
     { id: "mix", name: "الخلطة", c: "var(--gold)", desc: "9 جولات: جولتين أسئلة ثم تحدي، والأسئلة تصعب مع الوقت.", tags: ["2-4 فرق", "أسئلة + تحديات"], fresh: true, start: startMix },
     { id: "mini", name: "تحديات سريعة", c: "var(--teal)", desc: "ألعاب مهارة بدون أسئلة: سرعة، ذاكرة، تركيز. الأفضل ياخذ الجولة.", tags: ["2-4 فرق", "مهارة"], fresh: true, start: () => startMini(null) }
   ];
@@ -1800,6 +1804,289 @@
     render();
   }
 
+  /* ---------- 11. تقاسم ولا تخون؟ ---------- */
+  // اثنين يجمعون كنز بثلاث أسئلة مع بعض، يتفاوضون قدام الكل، وكل واحد يقرر بالسر: يقاسم ولا ياخذ الكل.
+  // الباقين يراهنون، وآخر شي الكل ضد الكل على كنز كبير. الدوال المشتركة هنا تستخدمها الغرفة بعد (online.js).
+  const SPLIT_ADD = [100, 100, 200], SPLIT_BET = 100, SPLIT_FIN = 200, SPLIT_Q = 20, SPLIT_TALK = 60, SPLIT_FTALK = 75;
+  const splitBase = (r) => 50 + 50 * r;  const plusTxt = (n) => "\u2066+" + n + "\u2069";   // «+200» يبقى بترتيبه وسط الكلام العربي
+  // c: "s" يقاسم، "t" ياخذ الكل. النتيجة: share | t0 (الأول خان) | t1 (الثاني خان) | burn
+  const splitKind = (a, b) => (a === "t" ? (b === "t" ? "burn" : "t0") : b === "t" ? "t1" : "share");
+  function splitGrade(pair, a, b, pot, bets) {   // bets: [{ k: المراهن, v: share|t0|t1|burn }]
+    const kind = splitKind(a, b), pts = {};
+    pts[pair[0]] = kind === "share" ? pot / 2 : kind === "t0" ? pot : 0;
+    pts[pair[1]] = kind === "share" ? pot / 2 : kind === "t1" ? pot : 0;
+    bets.forEach(({ k, v }) => { pts[k] = (pts[k] || 0) + (v === kind ? SPLIT_BET : 0); });
+    return { kind, pts };
+  }
+  // الختام: الكل قاسم = ينقسم بالتساوي، خاين واحد = ياخذ الكل، اثنين أو أكثر = يحترق
+  function splitFinal(keys, ch, pot) {
+    const traitors = keys.filter((k) => ch[k] === "t"), pts = {};
+    keys.forEach((k) => (pts[k] = 0));
+    const kind = !traitors.length ? "share" : traitors.length === 1 ? "one" : "burn";
+    if (kind === "share") keys.forEach((k) => (pts[k] = Math.floor(pot / keys.length / 10) * 10));
+    if (kind === "one") pts[traitors[0]] = pot;
+    return { kind, traitors, pts };
+  }
+  // القرعة: كيس يفضى بالدور عشان الكل يواجه، ومن فريقين مختلفين لو فيه فرق (teamOf)
+  function splitPair(bag, all, teamOf) {
+    if (bag.length < 2) { const keep = bag.splice(0); bag.push(...shuffle(all.filter((x) => !keep.includes(x))), ...keep); }
+    const a = bag.pop(), tf = teamOf || (() => 0);
+    for (let k = bag.length - 1; k >= 0; k--) if (tf(bag[k]) !== tf(a)) return [a, bag.splice(k, 1)[0]];
+    const other = teamOf ? shuffle(all.filter((x) => x !== a && tf(x) !== tf(a))) : [];
+    if (other.length) { const i = bag.indexOf(other[0]); if (i >= 0) bag.splice(i, 1); return [a, other[0]]; }
+    return [a, bag.pop()];
+  }
+  // سجل اللاعب: كم مرة قاسم وكم مرة خان. hist: [{ p: [k0, k1], c: [a, b], kind, r }]
+  function splitRep(hist, k) {
+    const r = { s: 0, t: 0 };
+    hist.forEach((x) => { const i = x.p.indexOf(k); if (i >= 0) r[x.c[i] === "t" ? "t" : "s"]++; });
+    return r;
+  }
+  // ثأر: آخر مرة تواجهوا فيها، واحد منهم خان الثاني
+  function splitGrudge(hist, a, b) {
+    for (let i = hist.length - 1; i >= 0; i--) {
+      const x = hist[i];
+      if (x.p.includes(a) && x.p.includes(b)) return x.kind === "t0" || x.kind === "t1" ? { by: x.p[x.kind === "t0" ? 0 : 1], r: x.r } : null;
+    }
+    return null;
+  }
+  const SPLIT_CHEST = '<svg viewBox="0 0 64 56" aria-hidden="true"><path d="M8 28 q0 -22 24 -22 q24 0 24 22z" class="f-gold" opacity=".75"/><rect x="6" y="26" width="52" height="26" rx="5" class="f-gold"/><rect x="6" y="26" width="52" height="6" class="f-line"/><rect x="27" y="29" width="10" height="12" rx="2" class="f-raised"/></svg>';
+  function splitPotEl(pot, o) {
+    o = o || {};
+    return h("div", { class: "sp-pot" + (o.big ? " big" : "") + (o.bump ? " bump" : "") },
+      h("span", { class: "ic", html: SPLIT_CHEST }), h("span", {}, h("small", {}, o.label || "الكنز"), h("b", { class: "num" }, pot)));
+  }
+  // المواجهة: اسمين، وتحت كل واحد سجله
+  function splitVs(a, b) {
+    const side = (x) => h("div", { class: "sp-side" }, h("b", {}, x.n), h("small", {}, x.rep && x.rep.s + x.rep.t ? "🤝 " + x.rep.s + " · 🗡️ " + x.rep.t : "أول مواجهة"));
+    return h("div", { class: "sp-vs" }, side(a), h("span", { class: "x" }, "ضد"), side(b));
+  }
+  // زرين القرار (fin: الختام)
+  function splitChoice(cur, onPick, locked, fin) {
+    const L = fin ? [["s", "🤝", "أقاسم", "ينقسم لو الكل قاسم"], ["t", "🗡️", "آخذ الكل", "لك كله لو خنت لحالك"]]
+      : [["s", "🤝", "أقاسم", "نص نص لو الثاني قاسم بعد"], ["t", "🗡️", "آخذ الكل", "لك كله… لو الثاني ما خان"]];
+    return h("div", { class: "sp-choose" }, L.map(([c, e, t, s]) => h("button", { class: "sp-c " + (c === "s" ? "share" : "take"), type: "button", "aria-pressed": cur === c ? "true" : "false", disabled: locked || null, onclick: () => onPick(c) },
+      h("span", { class: "e", "aria-hidden": "true" }, e), h("b", {}, t), h("small", {}, s))));
+  }
+  const splitBetOpts = (na, nb) => [["share", "🤝 يتقاسمون"], ["t0", "🗡️ خيانة من " + na], ["t1", "🗡️ خيانة من " + nb], ["burn", "🔥 الثنين يخونون"]];
+  function splitBets(opts, cur, onPick, locked) {
+    return h("div", { class: "sp-bets" }, opts.map(([v, t]) => h("button", { type: "button", "aria-pressed": cur === v ? "true" : "false", disabled: locked || null, onclick: () => onPick(v) }, t)));
+  }
+  // نتيجة الرهانات: كل خيار ومين راهن عليه، والصح معلّم
+  function splitBetRes(opts, bets, kind, nameOf) {
+    const rows = opts.map(([v, t]) => ({ v, t, who: bets.filter((x) => x.v === v).map((x) => nameOf(x.k)) })).filter((r) => r.who.length || r.v === kind);
+    return h("div", { class: "sp-betres" }, h("p", { class: "rg-head" }, "الرهانات"),
+      rows.map((r) => h("p", { class: r.v === kind ? "hit" : "" }, h("b", {}, r.t + (r.v === kind ? " ✓" : "")), h("span", {}, r.who.length ? r.who.join("، ") : "محد راهن عليها"))));
+  }
+  // ورق القرار: ظهر «؟» ينقلب على 🤝 أو 🗡️. together: كله ينقلب بنفس اللحظة، seen: مكشوف على طول
+  function splitCards(list, o) {   // list: [{ n, c }]
+    o = o || {};
+    return h("div", { class: "sp-cards" + (o.seen ? " seen" : " flip") + (list.length > 2 ? " many" : "") }, list.map((x, i) => h("div", { class: "sp-card " + (x.c === "t" ? "take" : "share"), style: "--i:" + (o.together ? 0 : i) },
+      h("div", { class: "in" }, h("div", { class: "face back", "aria-hidden": "true" }, "؟"),
+        h("div", { class: "face front" }, h("span", { class: "e", "aria-hidden": "true" }, x.c === "t" ? "🗡️" : "🤝"), h("b", {}, x.c === "t" ? "خيانة" : "تقاسم"))),
+      h("span", { class: "nm" }, x.n))));
+  }
+  // متى تبان النتيجة بعد ما ينقلب الورق (يطابق CSS: أول ورقة بعد 1.8 ثانية، وكل وحدة بعدها بربع ثانية)
+  const splitAt = (n, together) => 1.8 + (together ? 0 : (n - 1) * 0.25) + 0.35;
+  function splitVerdict(cls, big, more, at, seen) {
+    return h("div", { class: "sp-verdict " + cls + (seen ? " seen" : ""), style: "--d:" + (at + 0.15).toFixed(2) + "s" }, h("p", { class: "big" }, big), more ? h("p", { class: "more" }, more) : null);
+  }
+  // صوت الكشف: ثلاث دقات، وبعدها النتيجة. mine "win": اللي يشوف هو الخاين الكسبان
+  function splitFx(kind, mine, at, shakeEl) {
+    [0, 0.6, 1.2].forEach((t) => setTimeout(() => sfx.tick(), t * 1000));
+    setTimeout(() => {
+      if (kind === "burn") { sfx.boom(); if (shakeEl) { shakeEl.classList.add("shake-screen"); setTimeout(() => shakeEl.classList.remove("shake-screen"), 1000); } }
+      else if (kind === "share" || mine === "win") { sfx.win(); confetti(); }
+      else sfx.bad();
+    }, at * 1000);
+  }
+  const splitBoard = (rows) => h("div", { class: "rg-done sp-board" }, rows.slice().sort((a, b) => b.s - a.s).map((x) => h("span", {}, x.n + " ", h("b", { class: "num" }, x.s))));
+
+  // شاشة وحدة: جوال واحد يتمرّر. الاثنين يجاوبون مع بعض ويقررون بالسر بالدور، والباقين يراهنون على نفس الشاشة
+  function startSplit() {
+    G.noTeams = true; setTurn(null);
+    const names = store.get("players", ["لاعب 1", "لاعب 2", "لاعب 3", "لاعب 4"]).slice(0, 12);
+    while (names.length < 3) names.push("لاعب " + (names.length + 1));
+    const ids = selectedIds(), game = G;
+    const st = { players: names.map((n) => ({ name: n, pts: 0 })), total: store.get("splitRounds", 5), round: 0, phase: "setup", pair: null, pot: 0, k: 0, mc: null, lock: null, bump: false, ch: [null, null], ci: 0, sel: null, bets: {}, res: null, hist: [], bag: [], grudge: null, fi: 0, fch: [], fin: null, shown: false };
+    const savePlayers = () => store.set("players", st.players.map((p) => p.name));
+    const n = () => st.players.length, nm = (i) => st.players[i].name, finPot = () => SPLIT_FIN * n();
+    const specs = () => st.players.map((_, i) => i).filter((i) => !st.pair.includes(i));
+    const head = (txt) => h("p", { class: "rg-head" }, txt || "الجولة " + st.round + " من " + st.total);
+    const vsEl = () => splitVs({ n: nm(st.pair[0]), rep: splitRep(st.hist, st.pair[0]) }, { n: nm(st.pair[1]), rep: splitRep(st.hist, st.pair[1]) });
+    const grudgeEl = () => (st.grudge ? h("p", { class: "sp-grudge" }, "🔥 ثأر! آخر مرة تواجهوا: خيانة من " + nm(st.grudge.by) + ".") : null);
+    const board = () => splitBoard(st.players.map((p) => ({ n: p.name, s: p.pts })));
+    const gainsEl = (pts) => { const gs = Object.keys(pts).filter((k) => pts[k] > 0); return h("div", { class: "rg-done" }, gs.length ? gs.map((k) => h("span", { class: "ok" }, nm(+k) + " ", h("b", { dir: "ltr" }, "+" + pts[k]))) : h("span", {}, "محد كسب هالجولة")); };
+
+    function newRound() {
+      st.round++;
+      st.pair = splitPair(st.bag, st.players.map((_, i) => i));
+      st.grudge = splitGrudge(st.hist, st.pair[0], st.pair[1]);
+      Object.assign(st, { pot: splitBase(st.round), k: 0, lock: null, ch: [null, null], ci: 0, sel: null, bets: {}, res: null, shown: false, phase: "vs" });
+      sfx.click(); render();
+    }
+    function ask() { st.mc = drawMC(ids, st.k + 1, null, "split") || mathMC(); st.lock = null; st.phase = "q"; render(); }
+    function answer(i) {
+      if (st.lock || st.phase !== "q") return;
+      stopTimers();
+      const ok = i === st.mc.ci;
+      if (ok) { st.pot += SPLIT_ADD[st.k]; st.bump = true; sfx.good(); } else if (i != null) sfx.bad();
+      st.lock = { i, ok }; render();
+      setTimeout(() => { if (G !== game || st.phase !== "q") return; st.k++; if (st.k < 3) ask(); else { st.phase = "talk"; render(); } }, 1700);
+    }
+    function lockChoice() {
+      if (!st.sel) return;
+      sfx.click();
+      if (st.phase === "fchoose") {
+        st.fch[st.fi] = st.sel; st.sel = null; st.fi++;
+        if (st.fi < n()) st.phase = "fpass";
+        else {
+          st.fin = splitFinal(st.players.map((_, i) => i), st.fch, finPot());
+          st.players.forEach((p, i) => (p.pts += st.fin.pts[i] || 0));
+          st.shown = false; st.phase = "freveal";
+        }
+      } else {
+        st.ch[st.ci] = st.sel; st.sel = null; st.ci++;
+        st.phase = st.ci < 2 ? "cpass" : "bets";
+      }
+      render();
+    }
+    function toReveal() {
+      const list = Object.keys(st.bets).map((k) => ({ k: +k, v: st.bets[k] }));
+      st.res = splitGrade(st.pair, st.ch[0], st.ch[1], st.pot, list);
+      st.res.bets = list;
+      Object.keys(st.res.pts).forEach((k) => (st.players[+k].pts += st.res.pts[k]));
+      st.hist.push({ p: st.pair.slice(), c: st.ch.slice(), kind: st.res.kind, r: st.round });
+      st.shown = false; st.phase = "reveal"; render();
+    }
+
+    function setupView() {
+      const plist = h("div", { class: "players" });
+      st.players.forEach((p, i) => {
+        const inp = h("input", { id: "sp-p-" + i, value: p.name, maxlength: "16", "aria-label": "اسم اللاعب " + (i + 1) });
+        inp.oninput = () => { p.name = inp.value.trim() || "لاعب " + (i + 1); savePlayers(); };
+        plist.append(h("div", { class: "player-row" }, inp,
+          n() > 3 ? h("button", { class: "icon-btn", type: "button", "aria-label": "احذف " + p.name, html: ICON.trash, onclick: () => { st.players.splice(i, 1); savePlayers(); render(); } }) : null));
+      });
+      return [
+        h("div", { class: "panel", style: "text-align:center;align-items:center" },
+          h("div", { class: "art", style: "width:min(260px,70vw)", html: ART.split() }),
+          h("p", { style: "margin:0;max-width:34em" }, "كل جولة يطلع اثنين بالقرعة، يجاوبون 3 أسئلة مع بعض، وكل جواب صح يكبّر الكنز."),
+          h("p", { style: "margin:0;max-width:34em" }, "بعدين يتفاوضون قدام الكل، وكل واحد يقرر بالسر: 🤝 أقاسم ولا 🗡️ آخذ الكل."),
+          h("ul", { class: "sp-rules" }, h("li", {}, "🤝🤝 الثنين قاسموا: نص نص"), h("li", {}, "🗡️🤝 واحد خان: ياخذ الكنز كله"), h("li", {}, "🗡️🗡️ الثنين خانوا: الكنز يحترق 🔥")),
+          h("p", { style: "margin:0;max-width:34em" }, "الباقين يراهنون وش بيصير (" + plusTxt(SPLIT_BET) + " لو صدقوا). وآخر شي: الكل ضد الكل على كنز كبير."),
+          seg("عدد الجولات", st.total, [[3, "3"], [5, "5"], [8, "8"]], (v) => { st.total = v; store.set("splitRounds", v); render(); })),
+        h("div", { class: "panel" }, h("h3", { style: "font-size:1.4rem" }, "اللاعبين"), plist,
+          n() < 12 ? h("button", { class: "add-team", type: "button", onclick: () => { st.players.push({ name: "لاعب " + (n() + 1), pts: 0 }); savePlayers(); render(); } }, "+ أضف لاعب") : null,
+          h("p", { class: "muted", style: "margin:0;font-size:.88rem" }, "لكل واحد جوال؟ العبوها بالغرفة، وكل واحد يقرر من جواله.")),
+        h("button", { class: "btn btn-gold", type: "button", style: "justify-self:center;min-width:220px", disabled: n() < 3 || null, onclick: newRound }, "ابدأ")
+      ];
+    }
+    function vsView() {
+      return h("div", { class: "panel sp-center" }, head(),
+        h("p", { class: "muted", style: "margin:0;font-weight:700" }, "المواجهة"), vsEl(), grudgeEl(),
+        splitPotEl(st.pot, { label: "الكنز يبدأ من" }),
+        h("p", { style: "margin:0" }, "جاوبوا 3 أسئلة مع بعض. كل جواب صح يكبّر الكنز، وبعدين… كل واحد يقرر لحاله 😏"),
+        h("button", { class: "btn btn-gold", type: "button", "data-autofocus": true, onclick: () => { sfx.click(); st.k = 0; ask(); } }, "يلا نجمع الكنز ←"));
+    }
+    function qView() {
+      const add = SPLIT_ADD[st.k], lk = st.lock, bump = st.bump;
+      st.bump = false;
+      const t = lk ? null : makeTimer(SPLIT_Q, { onEnd: () => answer(null) });
+      const opts = h("div", { class: "opts" }, st.mc.opts.map((o, i) => {
+        let cls = "opt";
+        if (lk) { if (i === st.mc.ci) cls += " correct"; else if (i === lk.i) cls += " wrong"; }
+        return h("button", { class: cls, type: "button", disabled: !!lk || null, onclick: () => answer(i) }, o);
+      }));
+      if (t) t.start();
+      return h("div", { class: "panel" }, head("الجولة " + st.round + " من " + st.total + " · " + nm(st.pair[0]) + " و" + nm(st.pair[1])),
+        splitPotEl(st.pot, { bump }),
+        h("p", { class: "sp-add" + (st.k === 2 ? " gold" : "") }, st.k === 2 ? "⭐ سؤال الذهب: جوابه الصح " + plusTxt(add) : "سؤال " + (st.k + 1) + " من 3 · جوابه الصح " + plusTxt(add)),
+        h("p", { class: "q-text", style: "margin:0" }, st.mc.q), opts,
+        lk ? h("p", { class: "feed " + (lk.ok ? "ok" : "bad") }, lk.ok ? "صح! الكنز صار " + st.pot : (lk.i == null ? "خلص الوقت. " : "غلط. ") + "الإجابة: " + st.mc.a)
+          : h("div", { class: "q-row split" }, t.el, h("span", { class: "muted" }, "جاوبوا مع بعض")));
+    }
+    function talkView() {
+      const t = makeTimer(SPLIT_TALK);
+      t.start();
+      return h("div", { class: "panel sp-center" }, head(), vsEl(), grudgeEl(), splitPotEl(st.pot, { big: true }),
+        h("p", { style: "margin:0;font-weight:700" }, "فاوضوا قدام الكل: تقاسم؟ ولا فيه خيانة؟ 😏"),
+        h("p", { class: "muted", style: "margin:0" }, "🤝🤝 نص نص · 🗡️🤝 الخاين ياخذ الكل · 🗡️🗡️ يحترق"),
+        h("div", { class: "q-row split" }, t.el, h("button", { class: "btn btn-gold", type: "button", onclick: () => { stopTimers(); st.ci = 0; st.sel = null; st.phase = "cpass"; render(); } }, "خلاص، قرروا ←")));
+    }
+    function passView() {
+      const fin = st.phase === "fpass", i = fin ? st.fi : st.pair[st.ci];
+      return h("div", { class: "panel odd-pass" }, head(fin ? "الختام: الكل ضد الكل" : null),
+        h("p", { class: "muted", style: "margin:0;font-weight:700" }, "القرار بالسر. مرّروا الجوال لـ"),
+        h("p", { class: "who" }, nm(i)),
+        h("p", { class: "muted", style: "margin:0" }, "🤫 لا تخلي أحد يشوف الشاشة."),
+        h("button", { class: "btn btn-gold", type: "button", "data-autofocus": true, onclick: () => { sfx.click(); st.sel = null; st.phase = fin ? "fchoose" : "choose"; render(); } }, "أنا " + nm(i) + "، بقرر"),
+        h("p", { class: "muted num", style: "margin:0;font-size:.85rem" }, fin ? st.fi + 1 + " من " + n() : st.ci + 1 + " من 2"));
+    }
+    function chooseView() {
+      const fin = st.phase === "fchoose", i = fin ? st.fi : st.pair[st.ci];
+      return h("div", { class: "panel" }, head(fin ? "الختام: الكل ضد الكل" : null),
+        h("p", { class: "rg-q", style: "font-size:1.45rem" }, "وش قرارك يا " + nm(i) + "؟"),
+        splitPotEl(fin ? finPot() : st.pot, { label: fin ? "الكنز الكبير" : "الكنز" }),
+        fin ? null : h("p", { class: "muted", style: "margin:0" }, "ضد " + nm(st.pair[1 - st.ci])),
+        splitChoice(st.sel, (c) => { st.sel = c; sfx.click(); render(); }, false, fin),
+        h("button", { class: "btn btn-gold", type: "button", disabled: !st.sel || null, onclick: lockChoice }, st.sel ? "قفّل قراري 🔒" : "اختار أول"));
+    }
+    function betsView() {
+      const opts = splitBetOpts(nm(st.pair[0]), nm(st.pair[1])), sp = specs(), done = sp.filter((i) => st.bets[i]).length;
+      return h("div", { class: "panel" }, head(),
+        h("p", { class: "rg-q", style: "font-size:1.45rem" }, "قرروا 🔒 الحين وقت الرهان"),
+        h("p", { class: "muted", style: "margin:0" }, "رجّعوا الجوال للكل. كل واحد يختار وش بيصير، والرهان الصح " + plusTxt(SPLIT_BET) + "."),
+        ...sp.map((i) => h("div", { class: "sp-bet-row" }, h("b", {}, nm(i)), splitBets(opts, st.bets[i], (v) => { st.bets[i] = v; sfx.click(); render(); }))),
+        h("button", { class: "btn btn-gold", type: "button", onclick: toReveal }, done < sp.length ? "اكشفوا الورقتين (راهن " + done + " من " + sp.length + ")" : "اكشفوا الورقتين ←"));
+    }
+    function revealView() {
+      const r = st.res, seen = st.shown, last = st.round >= st.total, [a, b] = st.pair, at = splitAt(2, true);
+      if (!seen) { st.shown = true; splitFx(r.kind, null, at, $("#stage")); }
+      const traitor = r.kind === "t0" ? a : r.kind === "t1" ? b : null;
+      const v = r.kind === "share" ? ["ok", "تقاسموا! 🤝", "كل واحد " + plusTxt(st.pot / 2)] : r.kind === "burn" ? ["burn", "الكنز احترق! 🔥", "الثنين خانوا، ومحد ياخذ شي."] : ["bad", "خيانة! 🗡️", "الكنز كله (" + st.pot + ") راح لـ" + nm(traitor)];
+      return h("div", { class: "panel" }, head(),
+        splitCards([{ n: nm(a), c: st.ch[0] }, { n: nm(b), c: st.ch[1] }], { seen, together: true }),
+        splitVerdict(v[0], v[1], v[2], at, seen),
+        h("div", { class: "sp-after" + (seen ? " seen" : ""), style: "--d2:" + (at + 0.9).toFixed(2) + "s" },
+          r.bets.length ? splitBetRes(splitBetOpts(nm(a), nm(b)), r.bets, r.kind, nm) : null,
+          gainsEl(r.pts), h("p", { class: "rg-head" }, "النقاط"), board(),
+          h("div", { class: "q-row" }, h("button", { class: "btn btn-gold", type: "button", onclick: () => (last ? toFinal() : newRound()) }, last ? "الختام: الكل ضد الكل ←" : "الجولة الجاية"))));
+    }
+    function toFinal() { Object.assign(st, { fch: [], fi: 0, sel: null, fin: null, phase: "fintro" }); sfx.click(); render(); }
+    function fintroView() {
+      const pot = finPot(), each = Math.floor(pot / n() / 10) * 10, t = makeTimer(SPLIT_FTALK);
+      t.start();
+      return h("div", { class: "panel sp-center" }, head("الختام: الكل ضد الكل"),
+        splitPotEl(pot, { big: true, label: "الكنز الكبير" }),
+        h("p", { style: "margin:0;font-weight:700" }, "الكل يقرر بالسر، والورق ينكشف مع بعض:"),
+        h("ul", { class: "sp-rules" }, h("li", {}, "🤝 الكل قاسم: كل واحد " + plusTxt(each)), h("li", {}, "🗡️ خان واحد بس: ياخذ الكنز كله"), h("li", {}, "🔥 خان اثنين أو أكثر: يحترق، ومحد ياخذ شي")),
+        h("p", { class: "rg-head" }, "النقاط قبل الختام"), board(),
+        h("p", { class: "muted", style: "margin:0" }, "فاوضوا: مين يثق بمين؟ 😏"),
+        h("div", { class: "q-row split" }, t.el, h("button", { class: "btn btn-gold", type: "button", onclick: () => { stopTimers(); st.fi = 0; st.sel = null; st.phase = "fpass"; render(); } }, "خلاص، كل واحد يقرر ←")));
+    }
+    function frevealView() {
+      const f = st.fin, seen = st.shown, at = splitAt(n(), false);
+      if (!seen) { st.shown = true; splitFx(f.kind === "one" ? "t0" : f.kind, null, at, $("#stage")); }
+      const v = f.kind === "share" ? ["ok", "الكل قاسم! 🤝", "كل واحد " + plusTxt(f.pts[0])] : f.kind === "one" ? ["bad", "خيانة! 🗡️", "الكنز الكبير كله (" + finPot() + ") راح لـ" + nm(f.traitors[0])] : ["burn", "الكنز احترق! 🔥", "خانوا " + f.traitors.length + ": " + f.traitors.map((k) => nm(k)).join("، ")];
+      return h("div", { class: "panel" }, head("الختام: الكل ضد الكل"),
+        splitCards(st.players.map((p, i) => ({ n: p.name, c: st.fch[i] })), { seen }),
+        splitVerdict(v[0], v[1], v[2], at, seen),
+        h("div", { class: "sp-after" + (seen ? " seen" : ""), style: "--d2:" + (at + 0.9).toFixed(2) + "s" },
+          h("p", { class: "rg-head" }, "النقاط النهائية"), board(),
+          h("div", { class: "q-row" }, h("button", { class: "btn btn-gold", type: "button", onclick: () => G.results() }, "شوف النتيجة"))));
+    }
+    const VIEWS = { setup: setupView, vs: vsView, q: qView, talk: talkView, cpass: passView, fpass: passView, choose: chooseView, fchoose: chooseView, bets: betsView, reveal: revealView, fintro: fintroView, freveal: frevealView };
+    function render() {
+      const b = body(); b.innerHTML = "";
+      const w = h("div", { class: "rg-wrap" });
+      w.append(...[].concat(VIEWS[st.phase]())); b.append(w);
+      const f = b.querySelector("[data-autofocus]"); if (f) setTimeout(() => f.focus({ preventScroll: true }), 40);
+    }
+    G.results = () => showResults(st.players.map((p, i) => ({ name: p.name, s: p.pts, label: p.pts + " نقطة", c: tc(i % 4) })).sort((a, b) => b.s - a.s));
+    render();
+  }
+
   // bomb overrides the results screen
   $("#endGame").onclick = () => (G.results ? G.results() : showResults());
 
@@ -1810,5 +2097,5 @@
   renderSound(); heroHex(); renderTeams(); renderCats(); renderGames(); renderScreens(); renderScores();
 
   /* shared with online.js */
-  window.J = { h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, renderMinis, MIX_PLAN, MIX_PTS, mixLvl, mixTrack, storyDeal, storyBuild, storyGrade, storyPts, storyText, storyQ, storyReview, STORY_READ, MAP, ODD_TWIST, oddDeal, oddHint, oddGrade, oddCards, oddVerdict, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
+  window.J = { h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, renderMinis, MIX_PLAN, MIX_PTS, mixLvl, mixTrack, storyDeal, storyBuild, storyGrade, storyPts, storyText, storyQ, storyReview, STORY_READ, MAP, ODD_TWIST, oddDeal, oddHint, oddGrade, oddCards, oddVerdict, SPLIT_ADD, SPLIT_BET, SPLIT_FIN, SPLIT_Q, SPLIT_TALK, SPLIT_FTALK, splitBase, splitGrade, splitFinal, splitPair, splitRep, splitGrudge, splitPotEl, splitVs, splitChoice, splitBetOpts, splitBets, splitBetRes, splitCards, splitAt, splitVerdict, splitFx, splitBoard, plusTxt, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
 })();
