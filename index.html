@@ -1145,6 +1145,17 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
 .si-ic { font-size: 1.6rem; }
 .si-cost { color: var(--brass); font-weight: 700; font-size: .9rem; }
 .shop-aim { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.shop-tabs { gap: 6px; }
+.shop-item.deal { border-color: var(--brass); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brass) 35%, transparent); }
+.shop-item.deal::after { content: "🎁 عرض"; font-size: .72rem; color: var(--brass); font-weight: 700; }
+.shop-help summary { cursor: pointer; font-weight: 600; color: var(--muted); }
+.shop-help ul { margin: 8px 0 0; padding-inline-start: 18px; display: grid; gap: 4px; font-size: .9rem; }
+.qfx { margin-top: 10px; }
+.fog { filter: blur(7px); pointer-events: none; transition: filter .4s; }
+.opts .opt { transition: order 0s; }
+.shop-ann { position: fixed; inset-inline: 0; top: 38%; margin-inline: auto; width: max-content; max-width: 92vw; z-index: 9999; padding: 18px 26px; border-radius: 18px; background: var(--gold); color: var(--gold-ink); font-size: clamp(1.2rem, 4.5vw, 2rem); font-weight: 800; text-align: center; box-shadow: 0 20px 60px #0005; opacity: 0; transform: scale(.6); pointer-events: none; }
+.shop-ann.show { animation: annPop 2.6s ease forwards; }
+@keyframes annPop { 0% { opacity: 0; transform: scale(.6) rotate(-3deg); } 12% { opacity: 1; transform: scale(1.08) rotate(1deg); } 20% { transform: scale(1) rotate(0); } 85% { opacity: 1; } 100% { opacity: 0; transform: scale(.95); } }
 </style>
 </head>
 <body>
@@ -1510,13 +1521,13 @@ window.addEventListener("error", function (e) {
 <script src="q11.js?v=1"></script>
 <script src="icons.js?v=2"></script>
 <script src="screen-data.js?v=2"></script>
-<script src="app.js?v=24"></script>
+<script src="app.js?v=25"></script>
 <script src="minigames.js?v=7"></script>
 <script src="room-data.js?v=2"></script>
 <script src="fib-data.js?v=1"></script>
 <script src="story-data.js?v=3"></script>
 <script src="odd-data.js?v=1"></script>
-<script src="online.js?v=25"></script>
+<script src="online.js?v=26"></script>
 <!-- motion layer: loads last so the games work even if these CDNs are slow -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
