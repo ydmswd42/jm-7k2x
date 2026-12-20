@@ -12,7 +12,6 @@
   const { h, shuffle, norm, store, sfx, toast, tc } = J;
   const $ = (s) => document.querySelector(s);
   const PREFIX = "jamaa-room-v1-";
-  const TEAM_NAMES = ["الصقور", "النمور", "الذيابة", "النسور"];
   const STEPS = [100, 200, 400, 800, 1600, 3200];
   // «جولة وحدة / جولتين / 3 جولات / 11 جولة»
   const roundsTxt = (n) => (n === 1 ? "جولة وحدة" : n === 2 ? "جولتين" : n <= 10 ? n + " جولات" : n + " جولة");
@@ -297,13 +296,17 @@
      Games only see side indexes (0..teamCount-1), so a solo player is simply a one-person team.
      teams[i].score = wins (one per game won). Points inside a game live in R.gp and reset each game. */
   function newRoom(code) {
-    return { code, owner: pid, phase: "lobby", players: {}, order: [], groups: 2, gw: [0, 0, 0, 0], soloWins: {}, teamCount: 2, teams: [], gp: [], winners: [], series: null, coins: {}, fx: {}, afx: [], shopMsg: null, bought: {}, deal: null, lastWin: null, ann: null,
+    return { code, owner: pid, phase: "lobby", players: {}, order: [], groups: 2, gw: [0, 0, 0, 0], soloWins: {}, tnames: ["", "", "", ""], teamCount: 2, teams: [], gp: [], winners: [], series: null, coins: {}, fx: {}, afx: [], shopMsg: null, bought: {}, deal: null, lastWin: null, ann: null,
       cats: J.selectedIds(), chal: { pick: store.get("chalpick", ["g:board", "m:reaction", "g:move"]), rnd: true }, bomb: Object.assign({ dur: "mid", rounds: 5, elim: false }, store.get("bombcfg", {})), game: null, res: null };
   }
+  // أسماء الفرق يكتبها اللاعبين في اللوبي، وما تبدأ لعبة لين كل فريق فيه لاعبين يتسمّى
+  const tnameOf = (S, i) => ((S.tnames || [])[i] || "").trim();
+  const unnamedSides = () => R.teams.filter((s) => !s.solo && !s.name);
+  const NEED_NAMES = "كل فريق لازم يكتب اسمه في اللوبي قبل ما تبدأون";
   function syncSides(compact) {
     const active = (i) => R.order.some((p) => R.players[p].on && !R.players[p].solo && R.players[p].g === i);
     const sides = [];
-    for (let i = 0; i < R.groups; i++) if (!compact || active(i)) sides.push({ name: TEAM_NAMES[i], solo: false, key: i, score: R.gw[i] });
+    for (let i = 0; i < R.groups; i++) if (!compact || active(i)) sides.push({ name: tnameOf(R, i), solo: false, key: i, score: R.gw[i] });
     R.order.filter((p) => R.players[p].solo && (!compact || R.players[p].on)).forEach((p) => sides.push({ name: R.players[p].name, solo: true, key: p, score: R.soloWins[p] || 0 }));
     R.teams = sides; R.teamCount = sides.length;
     Object.keys(R.players).forEach((p) => { const pl = R.players[p]; pl.team = sides.findIndex((s) => (pl.solo ? s.solo && s.key === p : !s.solo && s.key === pl.g)); });
@@ -546,6 +549,7 @@
     syncSides(true);
     const players = R.order.filter((p) => R.players[p].on && inGame(R.players[p].team));
     if (R.teamCount < 2) { syncSides(false); return toast("البطولة تحتاج طرفين على الأقل: فريقين، أو فريق ولاعب لحاله"); }
+    if (unnamedSides().length) { syncSides(false); return toast(NEED_NAMES); }
     const ok = (id) => (id !== "hex" || R.teamCount === 2) && (id !== "bomb" || players.length >= 2) && (id !== "odd" || players.length >= 3) && (id !== "split" || players.length >= 3);
     const pick = (R.chal.pick || []).filter((k) => chalKeys().includes(k));
     const skipped = pick.filter((k) => k.startsWith("g:") && !ok(k.slice(2))).map((k) => OGAMES.find((x) => x.id === k.slice(2)).name);
@@ -572,6 +576,9 @@
       } return;
       case "teams": if (owner && R.phase === "lobby") { R.groups = Math.max(1, Math.min(4, a.n | 0)); Object.values(R.players).forEach((x, i) => { if (x.g >= R.groups) x.g = i % R.groups; }); syncSides(false); broadcast(); } return;
       case "series": if (owner && R.phase === "lobby") startSeries(); return;
+      case "tname": if (R.phase === "lobby" && typeof a.team === "number" && a.team >= 0 && a.team < R.groups && (owner || (!pl.solo && pl.g === a.team))) {
+        R.tnames = R.tnames || ["", "", "", ""]; R.tnames[a.team] = String(a.name || "").trim().slice(0, 16); syncSides(false); broadcast();
+      } return;
       case "buy": if ((R.phase === "lobby" || R.phase === "results") && inGame(pl.team)) shopBuy(pl.team, a.id, a.target); return;
       case "tool": if (R.phase === "play" && (a.id === "half" || a.id === "hint")) useTool(p, a.id); return;
       case "chal": if (owner && R.phase === "lobby" && a.v) {
@@ -599,6 +606,7 @@
     const players = R.order.filter((p) => R.players[p].on && inGame(R.players[p].team));
     const back = (msg) => { if (!R.series) syncSides(false); toast(msg); };
     if (R.teamCount < 1 || !players.length) return back("ما فيه لاعبين في الغرفة");
+    if (!R.series && unnamedSides().length) return back(NEED_NAMES);
     if (id === "bomb" && players.length < 2) return back("القنبلة تبي لاعبين على الأقل");
     if (id === "odd" && players.length < 3) return back("مين الدخيل يبي 3 لاعبين على الأقل");
     if (id === "split" && players.length < 3) return back("تقاسم ولا تخون يبي 3 لاعبين على الأقل");
@@ -966,8 +974,14 @@
     for (let i = 0; i < (V.groups || 0); i++) {
       const members = V.order.filter((p) => !V.players[p].solo && V.players[p].g === i);
       const side = V.teams.findIndex((t) => !t.solo && t.key === i), mine = !meP.solo && meP.g === i;
-      teams.append(h("div", { class: "lteam" + (mine ? " mine" : ""), style: `--c:${tc(side < 0 ? i : side)}` },
-        h("h4", {}, TEAM_NAMES[i], h("small", { class: "muted", style: "font-family:var(--body);font-size:.8rem;margin-inline-start:6px" }, (V.gw[i] || 0) + " فوز")),
+      const tn = tnameOf(V, i), canName = mine || isOwner();
+      const tInp = canName ? h("input", { class: "input", id: "o-tname-" + i, value: tn, maxlength: "16", placeholder: "اكتبوا اسم فريقكم", autocomplete: "off", "aria-label": "اسم الفريق " + (i + 1) }) : null;
+      const tForm = canName ? h("form", { class: "tname", onsubmit: (e) => { e.preventDefault(); send({ k: "tname", team: i, name: tInp.value }); tInp.blur(); } },
+        tInp, h("button", { class: "btn btn-soft btn-sm", type: "submit" }, "حفظ")) : null;
+      if (tInp) tInp.addEventListener("change", () => send({ k: "tname", team: i, name: tInp.value }));
+      teams.append(h("div", { class: "lteam" + (mine ? " mine" : "") + (tn ? "" : " empty"), style: `--c:${tc(side < 0 ? i : side)}` },
+        h("h4", {}, tn || h("span", { class: "unnamed" }, "فريق بدون اسم"), h("small", { class: "muted", style: "font-family:var(--body);font-size:.8rem;margin-inline-start:6px" }, (V.gw[i] || 0) + " فوز")),
+        tForm,
         h("ul", {}, members.map((p) => h("li", { class: V.players[p].on ? "" : "off" }, nameOf(p)))),
         !mine ? h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => send({ k: "team", team: i }) }, "انضم للفريق") : h("span", { class: "muted", style: "font-size:.85rem" }, "فريقك")));
     }

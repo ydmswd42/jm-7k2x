@@ -38,13 +38,15 @@
   const COLORS = ["var(--gold)", "var(--teal)", "var(--coral)", "var(--sky)"];
   const TEAM_NAMES = ["الصقور", "النمور", "الذيابة", "النسور"];
   const S = {
-    teams: store.get("teams", [{ name: "الصقور", score: 0 }, { name: "النمور", score: 0 }]),
+    teams: store.get("teams", [{ name: "", score: 0 }, { name: "", score: 0 }]),
     sel: new Set(store.get("sel", ["ksa_football", "movies", "geography", "food", "riddles", "saudi", "animals", "oldies"])),
     custom: store.get("custom", []),
     sound: store.get("sound", true),
     used: new Set(store.get("used2", [])),
     turn: null
   };
+  // أسماء الفرق يكتبها اللاعبين: الأسماء الافتراضية القديمة تنمسح مرة وحدة
+  if (!store.get("tnames2", false)) { S.teams.forEach((t) => { if (TEAM_NAMES.includes(t.name) || /^فريق \d+$/.test(t.name)) t.name = ""; }); store.set("tnames2", true); store.set("teams", S.teams); }
   const save = () => { store.set("teams", S.teams); store.set("sel", [...S.sel]); store.set("custom", S.custom); store.set("sound", S.sound); };
   const tc = (i) => COLORS[i % COLORS.length];
   const initial = (n) => String(n || "").trim().replace(/^ال(?=\S{2,})/, "").charAt(0);
@@ -289,7 +291,7 @@
   }
   function scoreChip(i, interactive) {
     const t = S.teams[i];
-    const fxs = fxIcons(i), inner = [h("span", { class: "dot", "aria-hidden": "true" }, initial(t.name) || i + 1), t.name, h("b", { class: "num" }, t.score), h("span", { class: "coin num", title: "جَمعة كوين" }, "🪙" + (t.coins || 0)), fxs ? h("span", { class: "fx-ic", title: fxTitle(i) }, fxs) : null];
+    const fxs = fxIcons(i), inner = [h("span", { class: "dot", "aria-hidden": "true" }, initial(t.name) || i + 1), t.name || h("span", { class: "muted" }, "بدون اسم"), h("b", { class: "num" }, t.score), h("span", { class: "coin num", title: "جَمعة كوين" }, "🪙" + (t.coins || 0)), fxs ? h("span", { class: "fx-ic", title: fxTitle(i) }, fxs) : null];
     if (!interactive) return h("span", { class: "chip-score" + (S.turn === i ? " is-turn" : ""), style: `--c:${tc(i)}` }, inner);
     const wrap = h("span", { style: "position:relative" });
     const btn = h("button", { class: "chip-score" + (S.turn === i ? " is-turn" : ""), type: "button", style: `--c:${tc(i)}`, "aria-label": `${t.name}: ${t.score} نقطة. اضغط لتعديل النقاط`, "aria-expanded": "false" }, inner);
@@ -470,7 +472,7 @@
         h("h2", {}, "🛒 السوق"),
         h("p", { class: "muted", style: "margin:0" }, "فايز كل لعبة ياخذ 🪙. اصرفوها هنا، ونقاطكم ما تنقص. الأسعار تغلى كل ما انشرى الغرض."),
         deal ? h("p", { class: "notice", style: "margin:0" }, "🎁 عرض اليوم: " + deal.ic + " " + deal.name + " بـ🪙" + shopPrice(deal, SS.bought, SS.deal)) : null,
-        h("div", { class: "chips shop-tabs", role: "tablist" }, S.teams.map((x, k) => h("button", { class: "cat-chip", type: "button", role: "tab", "aria-pressed": k === i ? "true" : "false", style: `--c:${tc(k)}`, onclick: () => { shopTeam = k; aim = null; draw(card); } }, x.name + " 🪙" + coins(k)))),
+        h("div", { class: "chips shop-tabs", role: "tablist" }, S.teams.map((x, k) => h("button", { class: "cat-chip", type: "button", role: "tab", "aria-pressed": k === i ? "true" : "false", style: `--c:${tc(k)}`, onclick: () => { shopTeam = k; aim = null; draw(card); } }, (x.name || "فريق " + (k + 1)) + " 🪙" + coins(k)))),
         h("div", { class: "shop-team", style: `--c:${tc(i)}` },
           h("div", { class: "shop-head" }, h("b", {}, t.name), fxIcons(i) ? h("span", { title: fxTitle(i) }, fxIcons(i)) : null, h("span", { class: "num shop-bal" }, "🪙" + coins(i), h("small", { class: "muted" }, " · " + t.score + " نقطة"))),
           h("div", { class: "shop-items" }, items),
@@ -511,12 +513,13 @@
   function renderTeams() {
     const box = $("#teamsList"); box.innerHTML = "";
     S.teams.forEach((t, i) => {
-      const inp = h("input", { id: "team-name-" + i, value: t.name, maxlength: "18", "aria-label": "اسم الفريق " + (i + 1) });
-      inp.addEventListener("input", () => { S.teams[i].name = inp.value || "فريق " + (i + 1); save(); renderScores(); });
-      box.append(h("div", { class: "team-card", style: `--c:${tc(i)}` }, inp,
-        S.teams.length > 2 ? h("button", { class: "icon-btn", type: "button", "aria-label": "احذف " + t.name, html: ICON.trash, onclick: () => { S.teams.splice(i, 1); save(); renderTeams(); renderScores(); } }) : null));
+      const inp = h("input", { id: "team-name-" + i, value: t.name, maxlength: "18", placeholder: "اكتبوا اسم الفريق " + (i + 1), autocomplete: "off", "aria-label": "اسم الفريق " + (i + 1) });
+      const card = h("div", { class: "team-card" + (t.name.trim() ? "" : " empty"), style: `--c:${tc(i)}` }, inp);
+      inp.addEventListener("input", () => { S.teams[i].name = inp.value.trim(); card.classList.toggle("empty", !S.teams[i].name); card.classList.remove("need"); save(); renderScores(); });
+      box.append(card);
+      if (S.teams.length > 2) card.append(h("button", { class: "icon-btn", type: "button", "aria-label": "احذف الفريق " + (i + 1), html: ICON.trash, onclick: () => { S.teams.splice(i, 1); save(); renderTeams(); renderScores(); } }));
     });
-    if (S.teams.length < 4) box.append(h("button", { class: "add-team", type: "button", onclick: () => { S.teams.push({ name: TEAM_NAMES.find((n) => !S.teams.some((t) => t.name === n)) || "فريق " + (S.teams.length + 1), score: 0 }); save(); renderTeams(); renderScores(); } }, "+ أضف فريق"));
+    if (S.teams.length < 4) box.append(h("button", { class: "add-team", type: "button", onclick: () => { S.teams.push({ name: "", score: 0 }); save(); renderTeams(); renderScores(); } }, "+ أضف فريق"));
   }
   /* Shared category picker (single screen + phones lobby).
      o: { sel:Set, cats:[{id,name,g}], readonly, custom, onChange(Set), onEdit(id|null), count(id) } */
@@ -705,7 +708,21 @@
   /* ---------- stage ---------- */
   let G = {};
   const body = () => $("#stageBody");
+  // ألعاب الأفراد (القنبلة، مين الدخيل، تقاسم ولا تخون) ما تحتاج أسماء فرق
+  const SOLO_GAMES = ["bomb", "odd", "split"];
+  function namesMissing() {
+    const miss = S.teams.map((t, i) => i).filter((i) => !(S.teams[i].name || "").trim());
+    if (!miss.length) return false;
+    renderTeams();
+    miss.forEach((i) => { const c = document.getElementById("team-name-" + i); if (c) c.parentElement.classList.add("need"); });
+    const first = document.getElementById("team-name-" + miss[0]);
+    $("#teams").scrollIntoView({ behavior: "smooth", block: "start" });
+    if (first) setTimeout(() => first.focus({ preventScroll: true }), 400);
+    toast("اكتبوا اسم كل فريق قبل ما تبدأون");
+    return true;
+  }
   function openGame(g) {
+    if (!SOLO_GAMES.includes(g.id) && namesMissing()) return;
     sfx.click();
     G = { def: g }; armFx();
     const st = $("#stage");
