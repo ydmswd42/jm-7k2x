@@ -1156,6 +1156,14 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
 .shop-ann { position: fixed; inset-inline: 0; top: 38%; margin-inline: auto; width: max-content; max-width: 92vw; z-index: 9999; padding: 18px 26px; border-radius: 18px; background: var(--gold); color: var(--gold-ink); font-size: clamp(1.2rem, 4.5vw, 2rem); font-weight: 800; text-align: center; box-shadow: 0 20px 60px #0005; opacity: 0; transform: scale(.6); pointer-events: none; }
 .shop-ann.show { animation: annPop 2.6s ease forwards; }
 @keyframes annPop { 0% { opacity: 0; transform: scale(.6) rotate(-3deg); } 12% { opacity: 1; transform: scale(1.08) rotate(1deg); } 20% { transform: scale(1) rotate(0); } 85% { opacity: 1; } 100% { opacity: 0; transform: scale(.95); } }
+/* أسماء الفرق */
+.team-card input::placeholder { color: var(--muted); opacity: .8; font-weight: 500; }
+.team-card.empty { border-style: dashed; }
+.team-card.need { animation: needName .5s ease 2; border-color: var(--bad); }
+@keyframes needName { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+.lteam .tname { display: flex; gap: 6px; margin: 4px 0 8px; }
+.lteam .tname input { flex: 1; min-width: 0; min-height: 40px; }
+.lteam h4 .unnamed { color: var(--muted); font-weight: 500; }
 /* كيف تلعبون */
 .how-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
 .how-card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 14px; transition: transform .2s var(--ease, ease), box-shadow .2s, border-color .2s; }
@@ -1273,7 +1281,7 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
             <h3><span aria-hidden="true">📱</span> من جوالاتكم</h3>
             <ol>
               <li><b>واحد يسوي غرفة</b><span>يضغط «العبوا من جوالاتكم» ويختار «سوّ غرفة جديدة».</span></li>
-              <li><b>الباقين يدخلون</b><span>يكتبون رمز الغرفة (4 حروف)، أو يفتحون الرابط اللي يرسله.</span></li>
+              <li><b>الباقين يدخلون</b><span>يكتبون رمز الغرفة (4 حروف)، وكل فريق يكتب اسمه.</span></li>
               <li><b>المضيف يختار اللعبة</b><span>لعبة وحدة، أو بطولة كذا لعبة ورا بعض.</span></li>
             </ol>
             <button class="btn btn-gold" type="button" id="openOnline3">سوّ غرفة</button>
@@ -1281,7 +1289,7 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
           <article class="how-card">
             <h3><span aria-hidden="true">📺</span> على شاشة وحدة</h3>
             <ol>
-              <li><b>سمّوا الفرق</b><span>من 2 إلى 4 فرق، والنقاط تبان فوق طول اللعب.</span></li>
+              <li><b>سمّوا الفرق</b><span>من 2 إلى 4 فرق، وكل فريق يكتب اسمه.</span></li>
               <li><b>اختاروا الأقسام</b><span>كورة، أفلام، سعودية، ألغاز… أو قسم بأسئلتكم.</span></li>
               <li><b>اختاروا لعبة وابدأوا</b><span>واحد يقرأ ويحكم، والفرق تجاوب بالدور.</span></li>
             </ol>
@@ -1302,7 +1310,7 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
     <section class="band" id="teams">
       <div class="wrap">
         <div class="band-head">
-          <div><span class="step">شاشة وحدة · الخطوة 1 من 3</span><h2>سمّوا الفرق</h2><p>من 2 إلى 4 فرق. اضغطوا على اسم الفريق وغيّروه.</p></div>
+          <div><span class="step">شاشة وحدة · الخطوة 1 من 3</span><h2>سمّوا الفرق</h2><p>من 2 إلى 4 فرق. كل فريق يكتب اسمه، واللعبة ما تبدأ لين كل الفرق تتسمّى.</p></div>
           <button class="btn btn-ghost btn-sm" id="resetScores">صفّر النقاط والكوينز</button>
         </div>
         <div class="teams" id="teamsList"></div>
@@ -1574,13 +1582,13 @@ window.addEventListener("error", function (e) {
 <script src="q11.js?v=1"></script>
 <script src="icons.js?v=2"></script>
 <script src="screen-data.js?v=2"></script>
-<script src="app.js?v=26"></script>
+<script src="app.js?v=27"></script>
 <script src="minigames.js?v=7"></script>
 <script src="room-data.js?v=2"></script>
 <script src="fib-data.js?v=1"></script>
 <script src="story-data.js?v=3"></script>
 <script src="odd-data.js?v=1"></script>
-<script src="online.js?v=27"></script>
+<script src="online.js?v=28"></script>
 <!-- motion layer: loads last so the games work even if these CDNs are slow -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
