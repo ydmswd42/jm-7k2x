@@ -290,7 +290,7 @@
      Games only see side indexes (0..teamCount-1), so a solo player is simply a one-person team.
      teams[i].score = wins (one per game won). Points inside a game live in R.gp and reset each game. */
   function newRoom(code) {
-    return { code, owner: pid, phase: "lobby", players: {}, order: [], groups: 2, gw: [0, 0, 0, 0], soloWins: {}, teamCount: 2, teams: [], gp: [], winners: [], series: null,
+    return { code, owner: pid, phase: "lobby", players: {}, order: [], groups: 2, gw: [0, 0, 0, 0], soloWins: {}, teamCount: 2, teams: [], gp: [], winners: [], series: null, coins: {}, fx: {}, afx: [], shopMsg: null,
       cats: J.selectedIds(), chal: { pick: store.get("chalpick", ["g:board", "m:reaction", "g:move"]), rnd: true }, bomb: Object.assign({ dur: "mid", rounds: 5, elim: false }, store.get("bombcfg", {})), game: null, res: null };
   }
   function syncSides(compact) {
@@ -311,7 +311,53 @@
   const teamOf = (p) => (R.players[p] ? R.players[p].team : -1);
   const inGame = (t) => t >= 0 && t < (R || V).teamCount;
   const pname = (p) => (R.players[p] ? R.players[p].name : "");
-  const addScore = (t, n) => { if (R.teams[t]) R.gp[t] = (R.gp[t] || 0) + n; };
+  /* سوق الغرفة: 🪙 كوين غير النقاط. كل نقاط تنكسب في لعبة +1، والفايز باللعبة +3.
+     تنحفظ لكل طرف (فريق أو لاعب لحاله) بمفتاح ثابت، وتنصرف بين الألعاب. */
+  const COIN_TOP = 3;
+  const SHOP = [
+    { id: "dbl", ic: "⚡", name: "مضاعف", cost: 8, desc: "نقاطكم في اللعبة الجاية ×2." },
+    { id: "steal", ic: "🧲", name: "سرقة فوز", cost: 8, target: true, desc: "تاخذون فوز من طرف تختارونه." },
+    { id: "frz", ic: "🧊", name: "تجميد", cost: 6, target: true, desc: "الطرف اللي تختارونه ياخذ نص نقاطه بس في اللعبة الجاية." },
+    { id: "shield", ic: "🛡️", name: "درع", cost: 3, desc: "يصد أول سرقة أو تجميد عليكم." }
+  ];
+  const sideKey = (S, t) => { const x = S.teams[t]; return x ? (x.solo ? "p" : "t") + x.key : ""; };
+  const coinsOf = (S, t) => ((S.coins || {})[sideKey(S, t)] || 0);
+  const fxIcons = (S, t) => {
+    const f = (S.fx || {})[sideKey(S, t)] || {}, a = S.phase === "play" ? (S.afx || [])[t] || {} : f;
+    return (a.dbl ? "⚡" : "") + (a.frz ? "🧊" : "") + (f.shield ? "🛡️" : "");
+  };
+  const addCoins = (t, n) => { const k = sideKey(R, t); if (k) { R.coins = R.coins || {}; R.coins[k] = (R.coins[k] || 0) + n; } };
+  const addScore = (t, n) => {
+    if (!R.teams[t]) return;
+    const fx = n > 0 && R.afx && R.afx[t];
+    if (fx && fx.dbl && !fx.frz) n *= 2;
+    else if (fx && fx.frz && !fx.dbl) n = Math.round(n / 20) * 10;
+    if (n > 0) addCoins(t, 1);
+    R.gp[t] = (R.gp[t] || 0) + n;
+  };
+  function shopBuy(t, id, j) {
+    const it = SHOP.find((x) => x.id === id), k = sideKey(R, t);
+    if (!it || !k || coinsOf(R, t) < it.cost) return;
+    R.fx = R.fx || {}; R.coins = R.coins || {};
+    const f = (R.fx[k] = R.fx[k] || {}), me = R.teams[t].name;
+    if ((id === "dbl" && f.dbl) || (id === "shield" && f.shield)) return;
+    if (it.target) {
+      const ok = R.teams[j] && j !== t && j < R.teamCount, ko = ok && sideKey(R, j), of = ok && (R.fx[ko] = R.fx[ko] || {});
+      if (!ok) return;
+      const wins = (x) => (R.series ? (R.series.wins[x] || 0) : R.teams[x].score);
+      if (id === "steal" && wins(j) < 1) return;
+      if (id === "frz" && of.frz) return;
+      R.coins[k] -= it.cost;
+      const other = R.teams[j].name;
+      if (of.shield) { delete of.shield; R.shopMsg = "🛡️ درع " + other + " صد " + it.name + " " + me + "!"; }
+      else if (id === "steal") {
+        if (R.series) { R.series.wins[j]--; R.series.wins[t] = (R.series.wins[t] || 0) + 1; }
+        else { [[j, -1], [t, 1]].forEach(([x, d]) => { const sd = R.teams[x]; sd.score += d; if (sd.solo) R.soloWins[sd.key] = (R.soloWins[sd.key] || 0) + d; else R.gw[sd.key] += d; }); }
+        R.shopMsg = "🧲 " + me + " سرقوا فوز من " + other;
+      } else { of.frz = true; R.shopMsg = "🧊 " + other + " مجمّدين في اللعبة الجاية"; }
+    } else { R.coins[k] -= it.cost; f[id] = true; R.shopMsg = it.ic + " " + me + " اشتروا " + it.name; }
+    broadcast();
+  }
   function addWin(t) {
     const s = R.teams[t]; if (!s) return;
     s.score++;
@@ -350,6 +396,8 @@
     }
     winners = winners.filter((t) => t >= 0 && R.teams[t]);
     winners.forEach(addWin);
+    winners.forEach((t) => addCoins(t, COIN_TOP));
+    R.afx = [];
     if (R.series) winners.forEach((t) => (R.series.wins[t] = (R.series.wins[t] || 0) + 1));
     R.winners = winners;
     R.phase = "results";
@@ -420,6 +468,7 @@
       } return;
       case "teams": if (owner && R.phase === "lobby") { R.groups = Math.max(1, Math.min(4, a.n | 0)); Object.values(R.players).forEach((x, i) => { if (x.g >= R.groups) x.g = i % R.groups; }); syncSides(false); broadcast(); } return;
       case "series": if (owner && R.phase === "lobby") startSeries(); return;
+      case "buy": if ((R.phase === "lobby" || R.phase === "results") && inGame(pl.team)) shopBuy(pl.team, a.id, a.target); return;
       case "chal": if (owner && R.phase === "lobby" && a.v) {
         if (Array.isArray(a.v.pick)) { const keys = chalKeys(); R.chal.pick = [...new Set(a.v.pick.filter((k) => keys.includes(k)))]; store.set("chalpick", R.chal.pick); }
         if (typeof a.v.rnd === "boolean") R.chal.rnd = a.v.rnd;
@@ -432,7 +481,7 @@
       case "cat": if (owner && R.phase === "lobby") { const i = R.cats.indexOf(a.id); i >= 0 ? R.cats.splice(i, 1) : R.cats.push(a.id); broadcast(); } return;
       case "cats": if (owner && R.phase === "lobby" && Array.isArray(a.ids)) { R.cats = CATS.filter((c) => a.ids.includes(c.id)).map((c) => c.id); broadcast(); } return;
       case "bombcfg": if (owner) { Object.assign(R.bomb, a.v); store.set("bombcfg", R.bomb); broadcast(); } return;
-      case "reset": if (owner && R.phase === "lobby") { R.gw = [0, 0, 0, 0]; R.soloWins = {}; syncSides(false); broadcast(); } return;
+      case "reset": if (owner && R.phase === "lobby") { R.gw = [0, 0, 0, 0]; R.soloWins = {}; R.coins = {}; R.fx = {}; R.shopMsg = null; syncSides(false); broadcast(); } return;
       case "lobby": if (owner) { clearTimers(); R.phase = "lobby"; R.game = null; GI = null; R.series = null; R.gp = []; syncSides(false); broadcast(); } return;
       case "end": if (owner && R.phase === "play") { if (GI && GI.results) GI.results(); else finish(); } return;
       case "start": if (owner && (R.phase === "lobby" || (R.phase === "results" && !R.series))) startGame(a.id); return;
@@ -452,6 +501,9 @@
     clearTimers();
     R.phase = "play"; R.res = null; R.winners = [];
     R.gp = Array(R.teamCount).fill(0);
+    R.fx = R.fx || {};
+    R.afx = R.teams.map((_, t) => { const f = R.fx[sideKey(R, t)] || {}, a = { dbl: !!f.dbl, frz: !!f.frz }; delete f.dbl; delete f.frz; return a; });
+    R.shopMsg = null;
     GI = null;
     GI = MAKERS[id](opts || {});
     broadcast();
@@ -741,7 +793,7 @@
     // during a game the chips show that game's points; otherwise the wins
     const playing = V.phase === "play";
     if (!(game && game.id === "bomb" && playing)) V.teams.slice(0, V.teamCount).forEach((t, i) => sc.append(h("span", { class: "chip-score" + (game && game.turnTeam === i && playing ? " is-turn" : ""), style: `--c:${tc(i)}`, title: playing ? "نقاط اللعبة" : "مرات الفوز" },
-      h("span", { class: "dot", "aria-hidden": "true" }, t.solo ? "ف" : t.name.replace(/^ال/, "").charAt(0)), t.name, h("b", { class: "num" }, playing ? ((V.gp || [])[i] || 0) : t.score + " فوز"))));
+      h("span", { class: "dot", "aria-hidden": "true" }, t.solo ? "ف" : t.name.replace(/^ال/, "").charAt(0)), t.name, h("b", { class: "num" }, playing ? ((V.gp || [])[i] || 0) : t.score + " فوز"), h("span", { class: "coin num", title: "جَمعة كوين" }, "🪙" + coinsOf(V, i)), fxIcons(V, i) ? h("span", { class: "fx-ic" }, fxIcons(V, i)) : null)));
     if (V.series && V.phase !== "lobby") sc.prepend(h("span", { class: "chip-score", style: "--c:var(--gold)" }, "الجولة ", h("b", { class: "num" }, Math.min(V.series.i + 1, V.series.items.length) + "/" + V.series.items.length)));
     if (V.phase === "lobby") viewLobby(b);
     else if (V.phase === "results") viewResults(b);
@@ -811,7 +863,7 @@
       h("ul", {}, solos.length ? solos.map((p) => { const s = V.teams.findIndex((t) => t.solo && t.key === p); return h("li", { class: V.players[p].on ? "" : "off", style: `color:${tc(s)}` }, nameOf(p) + " · " + ((V.soloWins || {})[p] || 0) + " فوز"); }) : h("li", { class: "muted", style: "font-weight:500" }, "اللي هنا يلعب لحاله وياخذ نقاطه لنفسه")),
       !meP.solo ? h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => send({ k: "team", team: "solo" }) }, "العب لحالك") : h("span", { class: "muted", style: "font-size:.85rem" }, "تلعب لحالك")));
     b.append(h("div", { class: "band-head", style: "margin-bottom:12px" }, h("div", {}, h("h2", { style: "font-size:1.8rem" }, "الفرق"), h("p", {}, "انضم لفريق أو العب لحالك. اللي يفوز بأي لعبة ياخذ نقطة."))),
-      teams, h("div", { style: "height:28px" }));
+      teams, h("div", { style: "height:28px" }), shopPanel());
 
     const own = isOwner();
     const picker = () => J.catPicker({ sel: V.cats, cats: CATS, readonly: !own, onChange: (s) => send({ k: "cats", ids: [...s] }) });
@@ -878,6 +930,31 @@
       h("p", { class: "muted", style: "margin-bottom:14px" }, own ? "اضغط أي لعبة وتبدأ عند الكل على طول." : "المضيف يختار اللعبة، وتبدأ عندك تلقائي."), games);
   }
 
+  // السوق: كل لاعب يشتري لطرفه بكوينز طرفه. الهدف ينختار من أزرار تحت الغرض.
+  let shopAim = null;
+  function shopPanel() {
+    const me = (V.players[pid] || {}).team, mine = me >= 0 && me < V.teamCount, my = mine ? (V.fx || {})[sideKey(V, me)] || {} : {};
+    const wins = (x) => (V.series ? ((V.series.wins || {})[x] || 0) : V.teams[x].score);
+    const targets = (id) => V.teams.slice(0, V.teamCount).map((_, j) => j).filter((j) => j !== me && (id !== "steal" || wins(j) > 0) && (id !== "frz" || !((V.fx || {})[sideKey(V, j)] || {}).frz));
+    const items = SHOP.map((it) => {
+      const owned = (it.id === "dbl" && my.dbl) || (it.id === "shield" && my.shield), tg = it.target ? targets(it.id) : [];
+      const ok = mine && coinsOf(V, me) >= it.cost && !owned && (!it.target || tg.length);
+      const why = !mine ? "" : owned ? "عندكم" : coinsOf(V, me) < it.cost ? "ما يكفي" : it.target && !tg.length ? "ما فيه هدف" : "";
+      return h("button", { class: "shop-item" + (shopAim === it.id ? " on" : ""), type: "button", disabled: !ok || null, title: it.desc, style: mine ? `--c:${tc(me)}` : "",
+        onclick: () => { if (it.target) { shopAim = shopAim === it.id ? null : it.id; render(); } else send({ k: "buy", id: it.id }); } },
+        h("span", { class: "si-ic", "aria-hidden": "true" }, it.ic), h("b", {}, it.name), h("span", { class: "num si-cost" }, "🪙" + it.cost), why ? h("small", { class: "muted" }, why) : null);
+    });
+    const aimIt = shopAim && SHOP.find((x) => x.id === shopAim);
+    return h("div", { class: "panel shop", style: "margin-bottom:24px" },
+      h("div", { class: "shop-head" }, h("h3", { style: "font-size:1.4rem;margin:0" }, "🛒 السوق"), mine ? h("span", { class: "num shop-bal" }, V.teams[me].name + ": 🪙" + coinsOf(V, me)) : null),
+      h("p", { class: "muted", style: "margin:0" }, "كل جواب صح يعطي طرفك 🪙، والفايز باللعبة +" + COIN_TOP + ". اصرفوها بين الألعاب، وانتصاراتكم ما تنقص."),
+      h("div", { class: "shop-items" }, items),
+      aimIt && mine ? h("div", { class: "shop-aim" }, h("span", { class: "muted" }, aimIt.ic + " " + aimIt.name + " على مين؟"),
+        targets(aimIt.id).map((j) => h("button", { class: "btn btn-soft btn-sm", type: "button", style: `color:${tc(j)}`, onclick: () => { shopAim = null; send({ k: "buy", id: aimIt.id, target: j }); } }, V.teams[j].name + (((V.fx || {})[sideKey(V, j)] || {}).shield ? " 🛡️" : "")))) : null,
+      V.shopMsg ? h("div", { class: "notice", style: "margin:0" }, V.shopMsg) : null,
+      h("p", { class: "muted", style: "margin:0;font-size:.88rem" }, SHOP.map((it) => it.ic + " " + it.name + ": " + it.desc).join("  ·  ")));
+  }
+
   // the overall board: wins (or challenge wins) per side, most first
   function winsBoard(useSeries) {
     const list = V.teams.slice(0, V.teamCount).map((t, i) => ({ name: t.name, solo: t.solo, w: useSeries ? ((V.series.wins || {})[i] || 0) : t.score, c: tc(i) })).sort((a, b) => b.w - a.w);
@@ -905,6 +982,7 @@
         h("button", { class: "btn btn-ghost", type: "button", onclick: () => send({ k: "lobby" }) }, "ارجع للغرفة")));
     } else panel.append(h("p", { class: "muted" }, S ? "المضيف يبدأ الجولة الجاية." : "المضيف يختار اللعبة الجاية."));
     b.append(panel);
+    if (V.teamCount > 1) { const sp = shopPanel(); sp.style.cssText = "max-width:640px;margin:20px auto 0"; b.append(sp); }
   }
   function viewFinal(b) {
     const S = V.series, wins = V.teams.slice(0, V.teamCount).map((t, i) => (S.wins || {})[i] || 0), top = Math.max(0, ...wins);
