@@ -1128,6 +1128,23 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
 .st-res.bad{border-inline-start-color:#c8553d;background:color-mix(in srgb,#c8553d 8%,transparent)}
 .st-res .muted{font-size:.9rem;font-weight:600}
 .st-ord{margin:0;padding-inline-start:1.4em;font-weight:700;display:grid;gap:2px}
+/* سوق النقاط */
+.fx-ic { font-size: .85rem; letter-spacing: 1px; }
+.chip-score .coin { font-size: .8rem; font-weight: 700; color: var(--brass); }
+.shop { display: grid; gap: 14px; }
+.shop h2 { margin: 0; font-size: clamp(1.8rem, 5vw, 2.4rem); color: var(--gold); }
+.shop-team { border: 1.5px solid var(--c); border-radius: 14px; padding: 12px; display: grid; gap: 10px; background: color-mix(in srgb, var(--c) 6%, var(--surface)); }
+.shop-head { display: flex; align-items: center; gap: 8px; }
+.shop-head b { color: var(--c); font-size: 1.1rem; }
+.shop-bal { margin-inline-start: auto; font-weight: 700; }
+.shop-items { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
+.shop-item { display: grid; justify-items: center; gap: 2px; padding: 10px 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--text); font: inherit; cursor: pointer; transition: transform .15s; }
+.shop-item:hover { transform: translateY(-2px); border-color: var(--c); }
+.shop-item.on { border-color: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 30%, transparent); }
+.shop-item[disabled] { opacity: .45; pointer-events: none; }
+.si-ic { font-size: 1.6rem; }
+.si-cost { color: var(--brass); font-weight: 700; font-size: .9rem; }
+.shop-aim { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 </style>
 </head>
 <body>
@@ -1242,8 +1259,8 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
       <div class="wrap">
         <div class="felt">
           <div class="band-head">
-            <div><span class="step">شاشة وحدة · الخطوة 3 من 3</span><h2>اختاروا اللعبة</h2><p>اضغطوا أي لعبة وتبدأ. النقاط تكمّل معكم من لعبة للثانية.</p></div>
-            <button class="btn btn-gold mix-cta" type="button" id="startMix"><span aria-hidden="true">⚡</span> الخلطة: أسئلة وتحديات منوّعة</button>
+            <div><span class="step">شاشة وحدة · الخطوة 3 من 3</span><h2>اختاروا اللعبة</h2><p>اضغطوا أي لعبة وتبدأ. النقاط تكمّل معكم، وكل جواب صح يعطيكم 🪙 تصرفونها في السوق بين الألعاب.</p></div>
+            <div class="q-row"><button class="btn btn-soft mix-cta" type="button" id="openShop"><span aria-hidden="true">🛒</span> السوق</button><button class="btn btn-gold mix-cta" type="button" id="startMix"><span aria-hidden="true">⚡</span> الخلطة: أسئلة وتحديات منوّعة</button></div>
           </div>
           <div class="games" id="gamesList"></div>
         </div>
@@ -1493,7 +1510,7 @@ window.addEventListener("error", function (e) {
 <script src="q11.js?v=1"></script>
 <script src="icons.js?v=2"></script>
 <script src="screen-data.js?v=2"></script>
-<script src="app.js?v=22"></script>
+<script src="app.js?v=23"></script>
 <script src="minigames.js?v=7"></script>
 <script src="room-data.js?v=2"></script>
 <script src="fib-data.js?v=1"></script>

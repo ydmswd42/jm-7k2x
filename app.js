@@ -275,10 +275,19 @@
   ART.split = () => `<svg viewBox="0 0 320 150" aria-hidden="true"><g transform="rotate(-11 104 64)"><rect x="70" y="16" width="68" height="92" rx="12" class="f-teal"/><text x="104" y="76" text-anchor="middle" font-size="40" class="f-bg svg-t">½</text></g><g transform="rotate(11 216 64)"><rect x="182" y="16" width="68" height="92" rx="12" class="f-coral"/><path d="M216 30 l8 13 v31 h-16 v-31z" class="f-bg"/><rect x="201" y="74" width="30" height="7" rx="3" class="f-bg"/><rect x="211.5" y="81" width="9" height="17" rx="3" class="f-bg"/></g><path d="M124 112 q0 -24 36 -24 q36 0 36 24z" class="f-gold" opacity=".75"/><rect x="122" y="108" width="76" height="36" rx="7" class="f-gold"/><rect x="122" y="108" width="76" height="7" class="f-line"/><rect x="153" y="112" width="14" height="15" rx="3" class="f-raised"/></svg>`;
 
   /* ---------- scores ---------- */
-  function addScore(i, n) { if (!S.teams[i]) return; S.teams[i].score += n; save(); renderScores(); }
+  // raw: بدون تأثيرات السوق (للتعديل اليدوي والشراء)
+  function addScore(i, n, raw) {
+    if (!S.teams[i]) return;
+    const fx = !raw && n > 0 && G.fx && G.fx[i];
+    if (fx && fx.dbl && !fx.frz) n *= 2;
+    else if (fx && fx.frz && !fx.dbl) n = Math.round(n / 20) * 10;
+    // كل نقاط تنكسب في لعبة = جواب صح أو فوز بجولة: +1 كوين
+    if (!raw && n > 0 && G.def) { S.teams[i].coins = (S.teams[i].coins || 0) + 1; G.hits = G.hits || []; G.hits[i] = (G.hits[i] || 0) + 1; }
+    S.teams[i].score += n; save(); renderScores();
+  }
   function scoreChip(i, interactive) {
     const t = S.teams[i];
-    const inner = [h("span", { class: "dot", "aria-hidden": "true" }, initial(t.name) || i + 1), t.name, h("b", { class: "num" }, t.score)];
+    const fxs = fxIcons(i), inner = [h("span", { class: "dot", "aria-hidden": "true" }, initial(t.name) || i + 1), t.name, h("b", { class: "num" }, t.score), h("span", { class: "coin num", title: "جَمعة كوين" }, "🪙" + (t.coins || 0)), fxs ? h("span", { class: "fx-ic", title: fxTitle(i) }, fxs) : null];
     if (!interactive) return h("span", { class: "chip-score" + (S.turn === i ? " is-turn" : ""), style: `--c:${tc(i)}` }, inner);
     const wrap = h("span", { style: "position:relative" });
     const btn = h("button", { class: "chip-score" + (S.turn === i ? " is-turn" : ""), type: "button", style: `--c:${tc(i)}`, "aria-label": `${t.name}: ${t.score} نقطة. اضغط لتعديل النقاط`, "aria-expanded": "false" }, inner);
@@ -288,8 +297,8 @@
       if (open) return btn.setAttribute("aria-expanded", "false");
       btn.setAttribute("aria-expanded", "true");
       wrap.append(h("div", { class: "adjust" },
-        h("button", { type: "button", onclick: () => addScore(i, 100) }, "+100"),
-        h("button", { type: "button", onclick: () => addScore(i, -100) }, "−100")));
+        h("button", { type: "button", onclick: () => addScore(i, 100, true) }, "+100"),
+        h("button", { type: "button", onclick: () => addScore(i, -100, true) }, "−100")));
     };
     wrap.append(btn);
     return wrap;
@@ -299,6 +308,84 @@
     const st = $("#stageScores"); st.innerHTML = ""; if (!G.noTeams) S.teams.forEach((_, i) => st.append(scoreChip(i, true)));
   }
   document.addEventListener("click", (e) => { if (!e.target.closest(".adjust") && !e.target.closest("button.chip-score")) document.querySelectorAll(".adjust").forEach((a) => a.remove()); });
+
+
+  /* ---------- سوق النقاط ----------
+     العملة (🪙 كوين) غير النقاط: كل جواب صح +1، والأكثر إجابات صح في اللعبة +3. النقاط للترتيب بس.
+     بين الألعاب كل فريق يشتري بالكوين. المضاعف والتجميد ينطبقون على اللعبة الجاية بس،
+     السرقة على طول، والدرع يبقى لين يصد أول هجمة. المشتريات تنحفظ على الفريق نفسه (t.fx). */
+  const COIN_TOP = 3;
+  const SHOP = [
+    { id: "dbl", ic: "⚡", name: "مضاعف", cost: 8, desc: "كل نقاطكم في اللعبة الجاية تنحسب ×2." },
+    { id: "steal", ic: "🧲", name: "سرقة", cost: 5, take: 0.15, target: true, desc: "تاخذون 15% من نقاط فريق تختارونه، على طول." },
+    { id: "frz", ic: "🧊", name: "تجميد", cost: 6, target: true, desc: "الفريق اللي تختارونه ياخذ نص نقاطه بس في اللعبة الجاية." },
+    { id: "shield", ic: "🛡️", name: "درع", cost: 3, desc: "يصد أول سرقة أو تجميد عليكم، ويبقى معكم لين يستخدم." }
+  ];
+  const tfx = (i) => (S.teams[i].fx = S.teams[i].fx || {});
+  // تأثيرات الفريق: داخل اللعبة اللي شغالة الحين، وبرّاها اللي بتنطبق على الجاية
+  function fxOf(i) {
+    const t = S.teams[i] || {}, p = t.fx || {}, a = G.def && G.fx ? G.fx[i] || {} : p;
+    return { dbl: !!a.dbl, frz: !!a.frz, shield: !!p.shield };
+  }
+  function fxIcons(i) { const f = fxOf(i); return (f.dbl ? "⚡" : "") + (f.frz ? "🧊" : "") + (f.shield ? "🛡️" : ""); }
+  function fxTitle(i) { const f = fxOf(i), now = !!G.def; return [f.dbl && (now ? "نقاطهم ×2 هاللعبة" : "مضاعف للعبة الجاية"), f.frz && (now ? "مجمّدين: نص النقاط هاللعبة" : "مجمّدين في اللعبة الجاية"), f.shield && "معهم درع"].filter(Boolean).join(" · "); }
+  // تبدأ لعبة: المضاعف والتجميد ينتقلون من «الجاية» للعبة الحالية
+  function armFx() {
+    G.fx = S.teams.map((t) => { const f = t.fx || {}, a = { dbl: !!f.dbl, frz: !!f.frz }; delete f.dbl; delete f.frz; return a; });
+    save();
+  }
+  // نهاية لعبة: الفريق اللي جاوب صح أكثر من غيره ياخذ كوينز زيادة (مرة وحدة لكل لعبة)
+  function coinBonus() {
+    if (!G.def || G.coinDone || !G.hits) return null;
+    G.coinDone = true;
+    const top = Math.max(0, ...S.teams.map((_, i) => G.hits[i] || 0)), who = S.teams.map((_, i) => i).filter((i) => top > 0 && (G.hits[i] || 0) === top);
+    if (who.length !== 1) return null;
+    S.teams[who[0]].coins = (S.teams[who[0]].coins || 0) + COIN_TOP; save(); renderScores();
+    return who[0];
+  }
+  const coins = (i) => S.teams[i].coins || 0;
+  function openShop() {
+    let aim = null; // { i, item } لما الفريق يختار الهدف
+    const draw = (card) => {
+      card.innerHTML = "";
+      card.append(closeX(), h("div", { class: "shop" },
+        h("h2", {}, "🛒 السوق"),
+        h("p", { class: "muted", style: "margin:0" }, "كل جواب صح يعطيكم 🪙، واللي جاوب صح أكثر في اللعبة ياخذ +" + COIN_TOP + ". اصرفوها هنا، ونقاطكم ما تنقص."),
+        ...S.teams.map((t, i) => {
+          const f = t.fx || {};
+          const items = SHOP.map((it) => {
+            const owned = (it.id === "dbl" && f.dbl) || (it.id === "shield" && f.shield);
+            const targets = it.target ? S.teams.map((_, j) => j).filter((j) => j !== i && (it.id !== "steal" || S.teams[j].score > 0) && (it.id !== "frz" || !(S.teams[j].fx || {}).frz)) : [];
+            const ok = coins(i) >= it.cost && !owned && (!it.target || targets.length);
+            const why = owned ? "عندكم" : coins(i) < it.cost ? "ما يكفي" : it.target && !targets.length ? "ما فيه هدف" : "";
+            return h("button", { class: "shop-item" + (aim && aim.i === i && aim.item === it ? " on" : ""), type: "button", disabled: !ok || null, title: it.desc,
+              onclick: () => { if (it.target) { aim = aim && aim.i === i && aim.item === it ? null : { i, item: it, targets }; draw(card); } else buy(i, it); } },
+              h("span", { class: "si-ic", "aria-hidden": "true" }, it.ic), h("b", {}, it.name), h("span", { class: "num si-cost" }, "🪙" + it.cost), why ? h("small", { class: "muted" }, why) : null);
+          });
+          return h("div", { class: "shop-team", style: `--c:${tc(i)}` },
+            h("div", { class: "shop-head" }, h("b", {}, t.name), fxIcons(i) ? h("span", { title: fxTitle(i) }, fxIcons(i)) : null, h("span", { class: "num shop-bal" }, "🪙" + coins(i), h("small", { class: "muted" }, " · " + t.score + " نقطة"))),
+            h("div", { class: "shop-items" }, items),
+            aim && aim.i === i ? h("div", { class: "shop-aim" }, h("span", { class: "muted" }, aim.item.ic + " " + aim.item.name + " على مين؟"),
+              aim.targets.map((j) => h("button", { class: "btn btn-soft btn-sm", type: "button", style: `color:${tc(j)}`, onclick: () => buy(i, aim.item, j) }, S.teams[j].name + ((S.teams[j].fx || {}).shield ? " 🛡️" : "")))) : null);
+        }),
+        h("p", { class: "muted", style: "margin:0;font-size:.88rem" }, SHOP.map((it) => it.ic + " " + it.name + ": " + it.desc).join("  ·  ")),
+        h("div", { class: "q-row", style: "justify-content:center" }, h("button", { class: "btn btn-gold", type: "button", "data-focus": true, onclick: closeModal }, "خلصنا"))));
+    };
+    function buy(i, it, j) {
+      const t = S.teams[i]; if (coins(i) < it.cost) return;
+      aim = null;
+      t.coins = coins(i) - it.cost; save();
+      if (it.target) {
+        const o = S.teams[j], of = o.fx || {};
+        if (of.shield) { delete of.shield; o.fx = of; save(); toast("🛡️ درع " + o.name + " صد " + it.name + " " + t.name + "!"); }
+        else if (it.id === "steal") { const n = Math.max(10, Math.round(o.score * it.take / 10) * 10); addScore(j, -n, true); addScore(i, n, true); toast("🧲 " + t.name + " سرقوا " + n + " من " + o.name); }
+        else { tfx(j).frz = true; save(); toast("🧊 " + o.name + " مجمّدين في اللعبة الجاية"); }
+      } else { tfx(i)[it.id] = true; save(); toast(it.ic + " " + t.name + " اشتروا " + it.name); }
+      sfx.click(); renderScores(); draw($("#modalCard"));
+    }
+    openModal(draw, { dismiss: true });
+  }
+  if ($("#openShop")) $("#openShop").onclick = openShop;
 
   /* ---------- home ---------- */
   function renderTeams() {
@@ -392,7 +479,7 @@
     box.append(catPicker({ sel: S.sel, cats: allCats(), custom: true, count: (id) => catQs(id).length,
       onChange: (s) => { S.sel = s; save(); renderCats(); }, onEdit: editCustom }));
   }
-  $("#resetScores").onclick = () => { S.teams.forEach((t) => (t.score = 0)); S.used.clear(); store.set("used2", []); save(); renderScores(); toast("تصفّرت النقاط"); };
+  $("#resetScores").onclick = () => { S.teams.forEach((t) => { t.score = 0; delete t.fx; delete t.coins; }); S.used.clear(); store.set("used2", []); save(); renderScores(); toast("تصفّرت النقاط"); };
 
   function editCustom(id) {
     const existing = S.custom.find((c) => c.id === id);
@@ -500,7 +587,7 @@
   const body = () => $("#stageBody");
   function openGame(g) {
     sfx.click();
-    G = { def: g };
+    G = { def: g }; armFx();
     const st = $("#stage");
     st.style.setProperty("--c", g.c);
     $("#stageTitle").textContent = g.name;
@@ -511,6 +598,7 @@
   }
   function exitGame() {
     stopTimers(); if (G.cleanup) G.cleanup();
+    const b = coinBonus(); if (b != null) toast("🪙 " + S.teams[b].name + " جاوبوا صح أكثر: +" + COIN_TOP + " كوين");
     $("#modal").hidden = true; modalOpts = {};
     $("#stage").hidden = true; document.body.style.overflow = "";
     S.turn = null; G = {}; renderScores();
@@ -525,13 +613,16 @@
     stopTimers(); if (G.pause) G.pause();
     const rows = custom || S.teams.map((t, i) => ({ name: t.name, s: t.score, label: t.score + " نقطة", c: tc(i) })).sort((a, b) => b.s - a.s);
     const tie = rows.length > 1 && rows[0].s === rows[1].s;
+    const bonus = coinBonus();
     openModal((card) => {
       card.append(h("div", { class: "results" },
         h("p", { class: "muted", style: "font-weight:600" }, G.def ? G.def.name : ""),
+        bonus != null ? h("p", { class: "notice", style: `--c:${tc(bonus)};margin:0` }, "🪙 " + S.teams[bonus].name + " جاوبوا صح أكثر من الكل: +" + COIN_TOP + " كوين") : null,
         h("h2", {}, tie ? "تعادل!" : "الفايز: " + rows[0].name),
         h("div", { class: "standings" }, rows.map((r, i) => h("div", { class: "standing", style: `--c:${r.c}` }, h("span", { class: "rank num" }, i + 1), r.name, h("span", { class: "s" }, r.label)))),
         h("div", { class: "q-row", style: "justify-content:center" },
-          h("button", { class: "btn btn-gold", type: "button", "data-focus": true, onclick: () => { closeModal(); if (G.def) { const d = G.def; G = { def: d }; d.start(); renderScores(); } } }, "العب مرة ثانية"),
+          h("button", { class: "btn btn-gold", type: "button", "data-focus": true, onclick: () => { closeModal(); if (G.def) { const d = G.def; G = { def: d }; armFx(); d.start(); renderScores(); } } }, "العب مرة ثانية"),
+          h("button", { class: "btn btn-soft", type: "button", onclick: () => { closeModal(); openShop(); } }, "🛒 السوق"),
           h("button", { class: "btn btn-ghost", type: "button", onclick: exitGame }, "الرئيسية"))));
     }, { dismiss: true });
     if (!tie) { sfx.win(); confetti(); }
