@@ -354,7 +354,7 @@
     }
     const randomN = () => roll(new Set(shuffle(valid).slice(0, rndN).map((c) => c.id)));
 
-    const tools = o.readonly ? h("span", { class: "pk-ro muted" }, "صاحب الغرفة يختار الأقسام") : h("div", { class: "pk-tools" },
+    const tools = o.readonly ? h("span", { class: "pk-ro muted" }, "المضيف يختار الأقسام") : h("div", { class: "pk-tools" },
       h("div", { class: "pk-dice" },
         h("button", { class: "btn btn-gold btn-sm pk-roll", type: "button", onclick: (e) => { e.currentTarget.classList.add("spin"); randomN(); } }, h("span", { class: "ic", html: DICE }), "عشوائية"),
         h("div", { class: "pk-n", role: "group", "aria-label": "كم قسم عشوائي" }, [3, 6, 9].map((v) =>
@@ -1146,7 +1146,7 @@
     box.innerHTML = "";
     SCRN.LIST.forEach((m) => box.append(screenCard(m, () => openGame(Object.assign({}, SC_DEF, { start: () => startScreen(m.id) })))));
     box.append(h("button", { class: "mini-card rand", type: "button", onclick: () => openGame(Object.assign({}, SC_DEF, { start: () => startScreen(null) })) },
-      h("span", { class: "mi", html: DICE }), h("h3", {}, "اختاروا بأنفسكم"), h("p", {}, "اختاروا التحدي بأنفسكم.")));
+      h("span", { class: "mi", html: DICE }), h("h3", {}, "اختاروا بأنفسكم"), h("p", {}, "اختاروا التحديات بنفسكم.")));
   }
   function startScreen(preset) {
     G.noTeams = false; setTurn(null);
