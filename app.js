@@ -282,7 +282,7 @@
     if (fx && fx.dbl && !fx.frz) n *= 2;
     else if (fx && fx.frz && !fx.dbl) n = Math.round(n / 20) * 10;
     // كل نقاط تنكسب في لعبة = جواب صح أو فوز بجولة: +1 كوين
-    if (!raw && n > 0 && G.def) { S.teams[i].coins = (S.teams[i].coins || 0) + 1; G.hits = G.hits || []; G.hits[i] = (G.hits[i] || 0) + 1; }
+    if (!raw && G.def) { G.gain = G.gain || []; G.gain[i] = (G.gain[i] || 0) + n; } // نقاط هاللعبة بس، عشان نعرف فايزها
     S.teams[i].score += n; save(); renderScores();
   }
   function scoreChip(i, interactive) {
@@ -311,15 +311,15 @@
 
 
   /* ---------- سوق النقاط ----------
-     العملة (🪙 كوين) غير النقاط: كل جواب صح +1، والأكثر إجابات صح في اللعبة +3. النقاط للترتيب بس.
+     العملة (🪙 كوين) غير النقاط: كل لعبة فايزها الوحيد ياخذ كوين. النقاط للترتيب بس.
      بين الألعاب كل فريق يشتري بالكوين. المضاعف والتجميد ينطبقون على اللعبة الجاية بس،
      السرقة على طول، والدرع يبقى لين يصد أول هجمة. المشتريات تنحفظ على الفريق نفسه (t.fx). */
-  const COIN_TOP = 3;
+  const COIN_TOP = 1; // فايز اللعبة بس ياخذ كوين
   const SHOP = [
-    { id: "dbl", ic: "⚡", name: "مضاعف", cost: 8, desc: "كل نقاطكم في اللعبة الجاية تنحسب ×2." },
-    { id: "steal", ic: "🧲", name: "سرقة", cost: 5, take: 0.15, target: true, desc: "تاخذون 15% من نقاط فريق تختارونه، على طول." },
-    { id: "frz", ic: "🧊", name: "تجميد", cost: 6, target: true, desc: "الفريق اللي تختارونه ياخذ نص نقاطه بس في اللعبة الجاية." },
-    { id: "shield", ic: "🛡️", name: "درع", cost: 3, desc: "يصد أول سرقة أو تجميد عليكم، ويبقى معكم لين يستخدم." }
+    { id: "dbl", ic: "⚡", name: "مضاعف", cost: 2, desc: "كل نقاطكم في اللعبة الجاية تنحسب ×2." },
+    { id: "steal", ic: "🧲", name: "سرقة", cost: 3, take: 0.15, target: true, desc: "تاخذون 15% من نقاط فريق تختارونه، على طول." },
+    { id: "frz", ic: "🧊", name: "تجميد", cost: 2, target: true, desc: "الفريق اللي تختارونه ياخذ نص نقاطه بس في اللعبة الجاية." },
+    { id: "shield", ic: "🛡️", name: "درع", cost: 1, desc: "يصد أول سرقة أو تجميد عليكم، ويبقى معكم لين يستخدم." }
   ];
   const tfx = (i) => (S.teams[i].fx = S.teams[i].fx || {});
   // تأثيرات الفريق: داخل اللعبة اللي شغالة الحين، وبرّاها اللي بتنطبق على الجاية
@@ -336,9 +336,9 @@
   }
   // نهاية لعبة: الفريق اللي جاوب صح أكثر من غيره ياخذ كوينز زيادة (مرة وحدة لكل لعبة)
   function coinBonus() {
-    if (!G.def || G.coinDone || !G.hits) return null;
+    if (!G.def || G.coinDone || !G.gain) return null;
     G.coinDone = true;
-    const top = Math.max(0, ...S.teams.map((_, i) => G.hits[i] || 0)), who = S.teams.map((_, i) => i).filter((i) => top > 0 && (G.hits[i] || 0) === top);
+    const top = Math.max(0, ...S.teams.map((_, i) => G.gain[i] || 0)), who = S.teams.map((_, i) => i).filter((i) => top > 0 && (G.gain[i] || 0) === top);
     if (who.length !== 1) return null;
     S.teams[who[0]].coins = (S.teams[who[0]].coins || 0) + COIN_TOP; save(); renderScores();
     return who[0];
@@ -350,7 +350,7 @@
       card.innerHTML = "";
       card.append(closeX(), h("div", { class: "shop" },
         h("h2", {}, "🛒 السوق"),
-        h("p", { class: "muted", style: "margin:0" }, "كل جواب صح يعطيكم 🪙، واللي جاوب صح أكثر في اللعبة ياخذ +" + COIN_TOP + ". اصرفوها هنا، ونقاطكم ما تنقص."),
+        h("p", { class: "muted", style: "margin:0" }, "كل لعبة فايزها ياخذ 🪙 كوين (التعادل ما ياخذ أحد). اصرفوها هنا، ونقاطكم ما تنقص."),
         ...S.teams.map((t, i) => {
           const f = t.fx || {};
           const items = SHOP.map((it) => {
@@ -598,7 +598,7 @@
   }
   function exitGame() {
     stopTimers(); if (G.cleanup) G.cleanup();
-    const b = coinBonus(); if (b != null) toast("🪙 " + S.teams[b].name + " جاوبوا صح أكثر: +" + COIN_TOP + " كوين");
+    const b = coinBonus(); if (b != null) toast("🪙 " + S.teams[b].name + " فازوا باللعبة: +🪙" + COIN_TOP);
     $("#modal").hidden = true; modalOpts = {};
     $("#stage").hidden = true; document.body.style.overflow = "";
     S.turn = null; G = {}; renderScores();
@@ -617,7 +617,7 @@
     openModal((card) => {
       card.append(h("div", { class: "results" },
         h("p", { class: "muted", style: "font-weight:600" }, G.def ? G.def.name : ""),
-        bonus != null ? h("p", { class: "notice", style: `--c:${tc(bonus)};margin:0` }, "🪙 " + S.teams[bonus].name + " جاوبوا صح أكثر من الكل: +" + COIN_TOP + " كوين") : null,
+        bonus != null ? h("p", { class: "notice", style: `--c:${tc(bonus)};margin:0` }, "🪙 " + S.teams[bonus].name + " فازوا باللعبة: +🪙" + COIN_TOP) : null,
         h("h2", {}, tie ? "تعادل!" : "الفايز: " + rows[0].name),
         h("div", { class: "standings" }, rows.map((r, i) => h("div", { class: "standing", style: `--c:${r.c}` }, h("span", { class: "rank num" }, i + 1), r.name, h("span", { class: "s" }, r.label)))),
         h("div", { class: "q-row", style: "justify-content:center" },

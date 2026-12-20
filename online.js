@@ -311,14 +311,14 @@
   const teamOf = (p) => (R.players[p] ? R.players[p].team : -1);
   const inGame = (t) => t >= 0 && t < (R || V).teamCount;
   const pname = (p) => (R.players[p] ? R.players[p].name : "");
-  /* سوق الغرفة: 🪙 كوين غير النقاط. كل نقاط تنكسب في لعبة +1، والفايز باللعبة +3.
+  /* سوق الغرفة: 🪙 كوين غير النقاط. فايز اللعبة الوحيد ياخذ كوين.
      تنحفظ لكل طرف (فريق أو لاعب لحاله) بمفتاح ثابت، وتنصرف بين الألعاب. */
-  const COIN_TOP = 3;
+  const COIN_TOP = 1; // فايز اللعبة بس ياخذ كوين
   const SHOP = [
-    { id: "dbl", ic: "⚡", name: "مضاعف", cost: 8, desc: "نقاطكم في اللعبة الجاية ×2." },
-    { id: "steal", ic: "🧲", name: "سرقة فوز", cost: 8, target: true, desc: "تاخذون فوز من طرف تختارونه." },
-    { id: "frz", ic: "🧊", name: "تجميد", cost: 6, target: true, desc: "الطرف اللي تختارونه ياخذ نص نقاطه بس في اللعبة الجاية." },
-    { id: "shield", ic: "🛡️", name: "درع", cost: 3, desc: "يصد أول سرقة أو تجميد عليكم." }
+    { id: "dbl", ic: "⚡", name: "مضاعف", cost: 2, desc: "نقاطكم في اللعبة الجاية ×2." },
+    { id: "steal", ic: "🧲", name: "سرقة فوز", cost: 3, target: true, desc: "تاخذون فوز من طرف تختارونه." },
+    { id: "frz", ic: "🧊", name: "تجميد", cost: 2, target: true, desc: "الطرف اللي تختارونه ياخذ نص نقاطه بس في اللعبة الجاية." },
+    { id: "shield", ic: "🛡️", name: "درع", cost: 1, desc: "يصد أول سرقة أو تجميد عليكم." }
   ];
   const sideKey = (S, t) => { const x = S.teams[t]; return x ? (x.solo ? "p" : "t") + x.key : ""; };
   const coinsOf = (S, t) => ((S.coins || {})[sideKey(S, t)] || 0);
@@ -332,7 +332,6 @@
     const fx = n > 0 && R.afx && R.afx[t];
     if (fx && fx.dbl && !fx.frz) n *= 2;
     else if (fx && fx.frz && !fx.dbl) n = Math.round(n / 20) * 10;
-    if (n > 0) addCoins(t, 1);
     R.gp[t] = (R.gp[t] || 0) + n;
   };
   function shopBuy(t, id, j) {
@@ -396,7 +395,7 @@
     }
     winners = winners.filter((t) => t >= 0 && R.teams[t]);
     winners.forEach(addWin);
-    winners.forEach((t) => addCoins(t, COIN_TOP));
+    if (winners.length === 1) addCoins(winners[0], COIN_TOP); // التعادل ما ياخذ كوين
     R.afx = [];
     if (R.series) winners.forEach((t) => (R.series.wins[t] = (R.series.wins[t] || 0) + 1));
     R.winners = winners;
@@ -947,7 +946,7 @@
     const aimIt = shopAim && SHOP.find((x) => x.id === shopAim);
     return h("div", { class: "panel shop", style: "margin-bottom:24px" },
       h("div", { class: "shop-head" }, h("h3", { style: "font-size:1.4rem;margin:0" }, "🛒 السوق"), mine ? h("span", { class: "num shop-bal" }, V.teams[me].name + ": 🪙" + coinsOf(V, me)) : null),
-      h("p", { class: "muted", style: "margin:0" }, "كل جواب صح يعطي طرفك 🪙، والفايز باللعبة +" + COIN_TOP + ". اصرفوها بين الألعاب، وانتصاراتكم ما تنقص."),
+      h("p", { class: "muted", style: "margin:0" }, "كل لعبة فايزها ياخذ 🪙 كوين (التعادل ما ياخذ أحد). اصرفوها بين الألعاب، وانتصاراتكم ما تنقص."),
       h("div", { class: "shop-items" }, items),
       aimIt && mine ? h("div", { class: "shop-aim" }, h("span", { class: "muted" }, aimIt.ic + " " + aimIt.name + " على مين؟"),
         targets(aimIt.id).map((j) => h("button", { class: "btn btn-soft btn-sm", type: "button", style: `color:${tc(j)}`, onclick: () => { shopAim = null; send({ k: "buy", id: aimIt.id, target: j }); } }, V.teams[j].name + (((V.fx || {})[sideKey(V, j)] || {}).shield ? " 🛡️" : "")))) : null,
