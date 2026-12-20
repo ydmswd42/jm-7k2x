@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#f7f0df">
 <script>try { var lk = localStorage.getItem("jm.look"); if (lk === "bloom" || lk === "palm") document.documentElement.dataset.look = lk; } catch (e) {}</script>
-<title>ألعاب جَمعة</title>
-<meta name="description" content="ألعاب جماعية للجلسات: على شاشة وحدة أو كل واحد بجواله">
+<title>جَمعة · ألعاب جماعية بالعربي</title>
+<meta name="description" content="ألعاب أسئلة وتحديات جماعية بالعربي للجمعات: على شاشة وحدة أو كل واحد من جواله. مجانية وبدون تسجيل ولا تحميل.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Aref+Ruqaa:wght@400;700&family=Changa:wght@500;600;700;800&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap">
@@ -1156,6 +1156,27 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
 .shop-ann { position: fixed; inset-inline: 0; top: 38%; margin-inline: auto; width: max-content; max-width: 92vw; z-index: 9999; padding: 18px 26px; border-radius: 18px; background: var(--gold); color: var(--gold-ink); font-size: clamp(1.2rem, 4.5vw, 2rem); font-weight: 800; text-align: center; box-shadow: 0 20px 60px #0005; opacity: 0; transform: scale(.6); pointer-events: none; }
 .shop-ann.show { animation: annPop 2.6s ease forwards; }
 @keyframes annPop { 0% { opacity: 0; transform: scale(.6) rotate(-3deg); } 12% { opacity: 1; transform: scale(1.08) rotate(1deg); } 20% { transform: scale(1) rotate(0); } 85% { opacity: 1; } 100% { opacity: 0; transform: scale(.95); } }
+/* كيف تلعبون */
+.how-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
+.how-card { background: var(--surface); border: 1px solid var(--line); border-radius: 20px; padding: 24px; display: flex; flex-direction: column; gap: 14px; transition: transform .2s var(--ease, ease), box-shadow .2s, border-color .2s; }
+.how-card:hover { transform: translateY(-2px); border-color: var(--line-2); box-shadow: 0 10px 30px color-mix(in srgb, var(--text) 8%, transparent); }
+.how-card.main { background: var(--gold); color: var(--gold-ink); border-color: transparent; }
+.how-card.main ol li::before { background: color-mix(in srgb, var(--gold-ink) 18%, transparent); color: var(--gold-ink); }
+.how-card.main ol span { color: color-mix(in srgb, var(--gold-ink) 80%, transparent); }
+.how-card.main .btn-gold { background: var(--gold-ink); color: var(--gold); box-shadow: 0 5px 0 color-mix(in srgb, var(--gold-ink) 55%, #000); }
+.how-card h3 { font-size: 1.45rem; display: flex; gap: 10px; align-items: center; margin: 0; }
+.how-card ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; counter-reset: how; flex: 1; }
+.how-card ol li { counter-increment: how; display: grid; grid-template-columns: 34px 1fr; column-gap: 12px; align-items: start; }
+.how-card ol li::before { content: counter(how); grid-row: span 2; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--raised); color: var(--gold); font-weight: 700; font-family: var(--display); }
+.how-card ol b { font-size: 1.02rem; }
+.how-card ol span { color: var(--muted); font-size: .93rem; line-height: 1.6; }
+.how-card p { margin: 0; color: var(--muted); line-height: 1.7; }
+.how-card .btn { align-self: start; }
+.how-tags { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-content: start; gap: 8px; flex: 1; }
+.how-tags li { padding: 6px 12px; border-radius: 999px; background: var(--raised); font-weight: 600; font-size: .9rem; }
+.how-card.coin { background: color-mix(in srgb, var(--brass) 8%, var(--surface)); }
+@media (max-width: 900px) { .how-grid { grid-template-columns: 1fr; } .how-card .btn { align-self: stretch; } }
+@media (max-width: 560px) { .hero-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; } .hero-facts b { font-size: 1.6rem; } }
 </style>
 </head>
 <body>
@@ -1214,28 +1235,28 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
       <div class="wrap">
         <div data-enter>
           <div>
-            <span class="eyebrow">ألعاب للجمعات: أهل وربع</span>
-            <h1 class="split">كل سؤال يكمّل النقش</h1>
-            <p class="lead">اختاروا طريقة اللعب وابدأوا على طول. بدون تسجيل ولا تحميل.</p>
+            <span class="eyebrow">مجانية · بدون تسجيل ولا تحميل</span>
+            <h1 class="split">ألعاب أسئلة وتحديات لجمعتكم</h1>
+            <p class="lead">من لاعبين لين 12، على تلفزيون واحد أو كل واحد من جواله. افتحوا الموقع واختاروا طريقتكم، وتبدأون خلال دقيقة.</p>
             <div class="choose">
               <button class="choice main" type="button" id="openOnline">
                 <span class="ci" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg></span>
-                <b>كل واحد بجواله</b>
-                <span>واحد يسوي غرفة، والباقين يدخلون برمزها.</span>
+                <b>العبوا من جوالاتكم</b>
+                <span>واحد يسوي غرفة، والباقين يدخلون برمزها. كل واحد يجاوب ويصوّت من جواله.</span>
                 <span class="go">سوّ غرفة أو ادخل برمز ←</span>
               </button>
               <a class="choice" href="#teams">
                 <span class="ci" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span>
-                <b>شاشة وحدة للكل</b>
-                <span>تلفزيون أو لابتوب، والفرق تلعب بالدور.</span>
-                <span class="go">ابدأ اللعب ←</span>
+                <b>العبوا على شاشة وحدة</b>
+                <span>افتحوه على التلفزيون أو اللابتوب، وتتنافس الفرق قدامه بالدور.</span>
+                <span class="go">جهّزوا الفرق ←</span>
               </a>
             </div>
             <div class="hero-facts">
               <div><b class="num count" data-to="16">16</b><span>لعبة</span></div>
-              <div><b class="num count" data-to="13">13</b><span>تحدي سريع</span></div>
-              <div><b class="num count" data-to="51">51</b><span>قسم</span></div>
-              <div><b class="num count" data-to="2000" data-plus="1">+2000</b><span>سؤال</span></div>
+              <div><b class="num count" id="factQuick" data-to="14">14</b><span>تحدي سريع</span></div>
+              <div><b class="num count" id="factCats" data-to="51">51</b><span>قسم أسئلة</span></div>
+              <div><b class="num count" id="factQs" data-to="2000" data-plus="1">+2000</b><span>سؤال</span></div>
             </div>
           </div>
         </div>
@@ -1244,13 +1265,45 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
 
     <div class="orn" aria-hidden="true"><i></i></div>
 
-    <nav class="step-nav" aria-label="خطوات اللعب على شاشة وحدة"><a href="#teams"><i>1</i>الفرق</a><a href="#cats"><i>2</i>الأقسام</a><a href="#games"><i>3</i>اللعبة</a><a href="#screens">تحديات الشاشة</a><a href="#roomGames">ألعاب الجوالات</a></nav>
+    <section class="band how" id="how" aria-labelledby="howTitle">
+      <div class="wrap">
+        <div class="band-head"><div><span class="step">قبل ما تبدأون</span><h2 id="howTitle">كيف تلعبون؟</h2><p>طريقتين، واختاروا اللي تناسب جلستكم.</p></div></div>
+        <div class="how-grid">
+          <article class="how-card main">
+            <h3><span aria-hidden="true">📱</span> من جوالاتكم</h3>
+            <ol>
+              <li><b>واحد يسوي غرفة</b><span>يضغط «العبوا من جوالاتكم» ويختار «سوّ غرفة جديدة».</span></li>
+              <li><b>الباقين يدخلون</b><span>يكتبون رمز الغرفة (4 حروف)، أو يفتحون الرابط اللي يرسله.</span></li>
+              <li><b>المضيف يختار اللعبة</b><span>لعبة وحدة، أو بطولة كذا لعبة ورا بعض.</span></li>
+            </ol>
+            <button class="btn btn-gold" type="button" id="openOnline3">سوّ غرفة</button>
+          </article>
+          <article class="how-card">
+            <h3><span aria-hidden="true">📺</span> على شاشة وحدة</h3>
+            <ol>
+              <li><b>سمّوا الفرق</b><span>من 2 إلى 4 فرق، والنقاط تبان فوق طول اللعب.</span></li>
+              <li><b>اختاروا الأقسام</b><span>كورة، أفلام، سعودية، ألغاز… أو قسم بأسئلتكم.</span></li>
+              <li><b>اختاروا لعبة وابدأوا</b><span>واحد يقرأ ويحكم، والفرق تجاوب بالدور.</span></li>
+            </ol>
+            <a class="btn btn-soft" href="#teams">جهّزوا الفرق</a>
+          </article>
+          <article class="how-card coin">
+            <h3><span aria-hidden="true">🪙</span> السوق</h3>
+            <p>فايز كل لعبة ياخذ كوين. اصرفوه بين الألعاب على مساعدة لفريقكم أو تخريب على غيركم:</p>
+            <ul class="how-tags" aria-label="أمثلة من السوق"><li>⚡ مضاعف</li><li>🧊 تجميد</li><li>🧲 سرقة</li><li>🪞 مرآة</li><li>✂️ 50/50</li><li>🌫️ ضباب</li></ul>
+            <button class="btn btn-soft" type="button" id="openShop2">افتح السوق</button>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <nav class="step-nav" aria-label="خطوات اللعب على شاشة وحدة"><a href="#teams"><i>1</i>الفرق</a><a href="#cats"><i>2</i>الأقسام</a><a href="#games"><i>3</i>اللعبة</a><a href="#screens">جولات سريعة</a><a href="#minis">تحديات مهارة</a><a href="#roomGames">ألعاب الجوالات</a></nav>
 
     <section class="band" id="teams">
       <div class="wrap">
         <div class="band-head">
-          <div><span class="step">شاشة وحدة · الخطوة 1 من 3</span><h2>الفرق</h2><p>من 2 إلى 4 فرق. اضغط على اسم الفريق عشان تغيّره.</p></div>
-          <button class="btn btn-ghost btn-sm" id="resetScores">صفّر النقاط</button>
+          <div><span class="step">شاشة وحدة · الخطوة 1 من 3</span><h2>سمّوا الفرق</h2><p>من 2 إلى 4 فرق. اضغطوا على اسم الفريق وغيّروه.</p></div>
+          <button class="btn btn-ghost btn-sm" id="resetScores">صفّر النقاط والكوينز</button>
         </div>
         <div class="teams" id="teamsList"></div>
       </div>
@@ -1259,7 +1312,7 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
     <section class="band" id="cats">
       <div class="wrap">
         <div class="band-head">
-          <div><span class="step">شاشة وحدة · الخطوة 2 من 3</span><h2>الأقسام</h2><p>اختاروا مواضيع الأسئلة، أو ضيفوا قسم بأسئلتكم.</p></div>
+          <div><span class="step">شاشة وحدة · الخطوة 2 من 3</span><h2>اختاروا الأقسام</h2><p>الأسئلة تجي من الأقسام اللي تختارونها، وتقدرون تضيفون قسم بأسئلتكم الخاصة.</p></div>
         </div>
         <div id="groups"></div>
       </div>
@@ -1270,7 +1323,7 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
       <div class="wrap">
         <div class="felt">
           <div class="band-head">
-            <div><span class="step">شاشة وحدة · الخطوة 3 من 3</span><h2>اختاروا اللعبة</h2><p>اضغطوا أي لعبة وتبدأ. النقاط تكمّل معكم، وفايز كل لعبة ياخذ 🪙 كوين يصرفه في السوق.</p></div>
+            <div><span class="step">شاشة وحدة · الخطوة 3 من 3</span><h2>اختاروا اللعبة</h2><p>اضغطوا أي لعبة وتبدأ على طول. النقاط تكمّل من لعبة للثانية، وفايز كل لعبة ياخذ 🪙 يصرفه في السوق.</p></div>
             <div class="q-row"><button class="btn btn-soft mix-cta" type="button" id="openShop"><span aria-hidden="true">🛒</span> السوق</button><button class="btn btn-gold mix-cta" type="button" id="startMix"><span aria-hidden="true">⚡</span> الخلطة: أسئلة وتحديات منوّعة</button></div>
           </div>
           <div class="games" id="gamesList"></div>
@@ -1282,7 +1335,7 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
     <section class="band" id="screens">
       <div class="wrap">
         <div class="band-head">
-          <div><span class="step">شاشة وحدة · جولات سريعة</span><h2>تحديات الشاشة</h2><p>جولات سريعة على نفس الشاشة: إيموجي، أمثال، أرقام. أسرع جواب ياخذ النقاط.</p></div>
+          <div><span class="step">شاشة وحدة · جولات قصيرة</span><h2>جولات سريعة</h2><p>إيموجي وأمثال وأرقام على نفس الشاشة. أسرع فريق يجاوب صح ياخذ الجولة.</p></div>
         </div>
         <div class="mini-grid" id="screenList"></div>
       </div>
@@ -1293,7 +1346,7 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
     <section class="band" id="minis">
       <div class="wrap">
         <div class="band-head">
-          <div><span class="step">مهارة باللمس</span><h2>تحديات الجوال</h2><p>ألعاب مهارة بدون أسئلة. كل فريق يلعب بدوره، والأفضل ياخذ 200.</p></div>
+          <div><span class="step">بدون أسئلة</span><h2>تحديات مهارة</h2><p>سرعة وذاكرة وتركيز باللمس. كل فريق يلعب بدوره على نفس الجهاز، والأفضل ياخذ 200 نقطة.</p></div>
         </div>
         <div class="mini-grid" id="miniList"></div>
       </div>
@@ -1304,7 +1357,7 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
     <section class="band room-band" id="roomGames">
       <div class="wrap">
         <div class="band-head">
-          <div><span class="step">كل واحد بجواله</span><h2>ألعاب الغرفة</h2><p>كل واحد يلعب من جواله: يكتب بالسر ويصوّت. تنلعب من غرفة الجوالات بس.</p></div>
+          <div><span class="step">كل واحد بجواله</span><h2>ألعاب الجوالات</h2><p>تكتبون بالسر وتصوّتون وتكشفون الكذّاب. هذي تحتاج كل واحد بجواله، فتنلعب من الغرفة بس.</p></div>
           <button class="btn btn-gold" type="button" id="openOnline2">سوّ غرفة</button>
         </div>
         <div class="games" id="roomGamesList"></div>
@@ -1314,8 +1367,8 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
 
   <footer>
     <div class="wrap">
-      <span>جَمعة · ألعاب الجلسات</span>
-      <span>إعداداتك تنحفظ في متصفحك.</span>
+      <span>جَمعة · ألعاب جماعية بالعربي</span>
+      <span>مجانية. الفرق والنقاط والكوينز تنحفظ في جهازك بس.</span>
       <span class="muted num" id="siteVersion">الإصدار 29</span>
     </div>
   </footer>
@@ -1521,13 +1574,13 @@ window.addEventListener("error", function (e) {
 <script src="q11.js?v=1"></script>
 <script src="icons.js?v=2"></script>
 <script src="screen-data.js?v=2"></script>
-<script src="app.js?v=25"></script>
+<script src="app.js?v=26"></script>
 <script src="minigames.js?v=7"></script>
 <script src="room-data.js?v=2"></script>
 <script src="fib-data.js?v=1"></script>
 <script src="story-data.js?v=3"></script>
 <script src="odd-data.js?v=1"></script>
-<script src="online.js?v=26"></script>
+<script src="online.js?v=27"></script>
 <!-- motion layer: loads last so the games work even if these CDNs are slow -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>

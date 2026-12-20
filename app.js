@@ -483,6 +483,7 @@
     openModal(draw, { dismiss: true });
   }
   if ($("#openShop")) $("#openShop").onclick = openShop;
+  if ($("#openShop2")) $("#openShop2").onclick = openShop;
 
   /* أدوات السوق داخل السؤال: تشتغل على الفريق اللي عليه الدور (S.turn).
      el: صندوق الخيارات أو null. mc: { opts, ci, a } أو { a } لسؤال مفتوح. */

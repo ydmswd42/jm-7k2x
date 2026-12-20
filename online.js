@@ -2,6 +2,13 @@
 (() => {
   "use strict";
   const J = window.J;
+  // أرقام الواجهة الأولى من البيانات نفسها، قبل ما يعدّها fx.js
+  (() => {
+    const set = (id, n) => { const el = document.getElementById(id); if (el) { el.dataset.to = n; el.textContent = (el.dataset.plus ? "+" : "") + n; } };
+    set("factQuick", ((window.MINI && MINI.LIST.length) || 0) + ((window.SCRN && SCRN.LIST.length) || 0));
+    set("factCats", (window.CATS || []).length);
+    set("factQs", Math.floor(Object.values(window.QB || {}).reduce((a, l) => a + l.length, 0) / 100) * 100);
+  })();
   const { h, shuffle, norm, store, sfx, toast, tc } = J;
   const $ = (s) => document.querySelector(s);
   const PREFIX = "jamaa-room-v1-";
@@ -533,6 +540,7 @@
       h("div", { class: "art", html: ROOM_ART[g.id]() }),
       h("div", { class: "body" }, h("h3", {}, g.name), h("p", {}, g.desc), h("div", { class: "meta" }, h("span", { class: "tag new" }, g.id === "move" ? "حركة" : "جديدة"), h("span", { class: "tag" }, "كل واحد بجواله"))))));
     const b2 = $("#openOnline2"); if (b2) b2.onclick = () => open();
+    const b3 = $("#openOnline3"); if (b3) b3.onclick = () => open();
   })();
   function startSeries() {
     syncSides(true);
