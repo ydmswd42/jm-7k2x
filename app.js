@@ -139,9 +139,9 @@
     return box;
   }
 
-  // كل لعبة قوائم لها مواضيعها: القنبلة BOMB_T والمزاد AUC_T (وتحدي 10 له TEN)
-  function promptPool(kind) {
-    const src = kind === "auction" ? (window.AUC_T || []) : (window.BOMB_T || window.PROMPTS || []);
+  // كل لعبة قوائم لها مواضيعها: القنبلة BOMB_T (وتحدي 10 له TEN)
+  function promptPool() {
+    const src = window.BOMB_T || window.PROMPTS || [];
     const ids = selectedIds();
     let list = src.filter((p) => ids.includes(p.c));
     if (list.length < 4) list = src.slice();
@@ -256,7 +256,6 @@
     ten: () => { let s = ""; for (let i = 0; i < 10; i++) { const col = i < 5 ? 0 : 1, row = i % 5, x = col ? 30 : 170, y = 14 + row * 25; const on = [0, 1, 3, 5, 6].includes(i); s += `<rect x="${x}" y="${y}" width="120" height="20" rx="5" class="${on ? "f-teal" : "f-raised"}"/><text x="${x + 110}" y="${y + 15}" text-anchor="end" class="${on ? "f-bg" : "f-muted"} svg-t" font-size="13">${i + 1}</text>`; if (on) s += `<rect x="${x + 12}" y="${y + 8}" width="${50 + (i * 13) % 40}" height="5" rx="2" class="f-bg"/>`; } return `<svg viewBox="0 0 320 150" aria-hidden="true">${s}</svg>`; },
     hex: () => { const L = ["ج", "م", "ع", "ة", "ر", "س", "ق", "ل", "ب", "ن", "ف", "ك"]; let s = "", k = 0; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { const cx = 92 + c * 44 + (r % 2 ? 22 : 0), cy = 36 + r * 38; const cls = [1, 5, 6, 7].includes(k) ? "f-sky" : [8, 2].includes(k) ? "f-gold" : "f-raised"; s += `<polygon points="${hexPts(cx, cy, 24)}" class="${cls}"/><text x="${cx}" y="${cy + 7}" text-anchor="middle" class="${cls === "f-raised" ? "f-text" : "f-bg"} svg-t" font-size="18">${L[k++]}</text>`; } return `<svg viewBox="0 0 320 150" aria-hidden="true"><rect x="68" y="6" width="5" height="138" rx="2" class="f-sky"/><rect x="268" y="6" width="5" height="138" rx="2" class="f-sky"/>${s}</svg>`; },
     bomb: () => `<svg viewBox="0 0 320 150" aria-hidden="true"><circle cx="160" cy="86" r="46" class="f-raised"/><circle cx="144" cy="70" r="10" class="f-line"/><rect x="148" y="30" width="24" height="16" rx="3" class="f-line"/><path d="M160 30 C 165 14, 190 10, 200 22" fill="none" stroke-width="4" class="s-muted" stroke-linecap="round"/><circle cx="202" cy="22" r="9" class="f-coral"/><circle cx="202" cy="22" r="4" class="f-gold"/><text x="160" y="98" text-anchor="middle" class="f-coral svg-t" font-size="30">؟</text></svg>`,
-    auction: () => `<svg viewBox="0 0 320 150" aria-hidden="true"><g transform="rotate(-28 140 70)"><rect x="96" y="48" width="78" height="34" rx="8" class="f-gold"/><rect x="128" y="80" width="14" height="66" rx="5" class="f-line"/></g><rect x="70" y="124" width="110" height="12" rx="4" class="f-raised"/><text x="238" y="98" text-anchor="middle" class="f-gold svg-t" font-size="72">8</text><text x="238" y="128" text-anchor="middle" class="f-muted" font-size="13">إجابات</text></svg>`,
     story: () => `<svg viewBox="0 0 320 150" aria-hidden="true"><rect x="40" y="22" width="120" height="106" rx="8" class="f-raised"/><rect x="160" y="22" width="120" height="106" rx="8" class="f-raised"/><path d="M160 22v106" class="f-line" stroke-width="2"/><g class="f-line" stroke-width="3" stroke-linecap="round"><path d="M58 46h84M58 62h70M58 78h84M58 94h56"/></g><circle cx="200" cy="58" r="14" class="f-teal"/><text x="200" y="64" text-anchor="middle" class="f-gold svg-t" font-size="16" fill="#fff">1</text><circle cx="242" cy="58" r="14" class="f-raised" stroke="currentColor" stroke-opacity=".2"/><text x="242" y="64" text-anchor="middle" class="f-gold svg-t" font-size="16">2</text><circle cx="221" cy="98" r="14" class="f-raised" stroke="currentColor" stroke-opacity=".2"/><text x="221" y="104" text-anchor="middle" class="f-gold svg-t" font-size="16">3</text></svg>`,
     ladder: () => { let s = `<rect x="118" y="10" width="8" height="132" rx="3" class="f-line"/><rect x="194" y="10" width="8" height="132" rx="3" class="f-line"/>`; const v = [100, 200, 400, 800, 1600]; v.forEach((n, i) => { const y = 128 - i * 27; const on = i < 3; s += `<rect x="126" y="${y}" width="68" height="9" rx="3" class="${on ? "f-teal" : "f-raised"}"/><text x="214" y="${y + 9}" class="${on ? "f-teal" : "f-muted"} svg-t" font-size="13">${n}</text>`; }); s += `<polygon points="160,24 172,40 148,40" class="f-gold"/>`; return `<svg viewBox="0 0 320 150" aria-hidden="true">${s}</svg>`; }
   };
@@ -816,7 +815,7 @@
   }
   function startBomb() {
     G.noTeams = true; setTurn(null);
-    const prompts = promptPool("bomb"), ids = selectedIds();
+    const prompts = promptPool(), ids = selectedIds();
     let pi = 0;
     const cfg = Object.assign({ mode: "mc", dur: "mid", rounds: 5, elim: false }, store.get("bombcfg", {}));
     const st = { players: store.get("players", ["لاعب 1", "لاعب 2", "لاعب 3", "لاعب 4"]).map((n) => ({ name: n, booms: 0, out: false })), cur: 0, phase: "ready", topic: prompts[0].t, round: 1, mc: null };
