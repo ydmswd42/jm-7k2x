@@ -536,7 +536,7 @@
   const gameName = (id) => (OGAMES.find((x) => x.id === id) || {}).name || "";
   const SERIES_GAMES = ["board", "ten", "hex", "bomb", "ladder", "survive", "pyramid", "map"];
   // every pickable round of the challenge: "g:<game>" (category games, room games) and "m:<quick challenge>"
-  const chalKeys = () => [...SERIES_GAMES.map((id) => "g:" + id), "g:move", "g:fib", "g:rank", "g:case", "g:about", "g:story", "g:odd", "g:split", ...window.MINI.LIST.map((x) => "m:" + x.id)];
+  const chalKeys = () => [...SERIES_GAMES.map((id) => "g:" + id), "g:move", "g:fib", "g:rank", "g:case", "g:about", "g:draw", "g:story", "g:odd", "g:split", ...window.MINI.LIST.map((x) => "m:" + x.id)];
 
   // الصفحة الرئيسية: بطاقات ألعاب الغرفة، تفتح الغرفة
   (function renderRoomGames() {
@@ -552,7 +552,7 @@
     const players = R.order.filter((p) => R.players[p].on && inGame(R.players[p].team));
     if (R.teamCount < 2) { syncSides(false); return toast("البطولة تحتاج طرفين على الأقل: فريقين، أو فريق ولاعب لحاله"); }
     if (unnamedSides().length) { syncSides(false); return toast(NEED_NAMES); }
-    const ok = (id) => (id !== "hex" || R.teamCount === 2) && (id !== "bomb" || players.length >= 2) && (id !== "odd" || players.length >= 3) && (id !== "split" || players.length >= 3) && (id !== "about" || players.length >= 3);
+    const ok = (id) => (id !== "hex" || R.teamCount === 2) && (id !== "bomb" || players.length >= 2) && (id !== "odd" || players.length >= 3) && (id !== "split" || players.length >= 3) && (id !== "about" || players.length >= 3) && (id !== "draw" || players.length >= 2);
     const pick = (R.chal.pick || []).filter((k) => chalKeys().includes(k));
     const skipped = pick.filter((k) => k.startsWith("g:") && !ok(k.slice(2))).map((k) => OGAMES.find((x) => x.id === k.slice(2)).name);
     let items = pick.filter((k) => !k.startsWith("g:") || ok(k.slice(2))).map((k) => (k.startsWith("m:") ? { type: "mini", id: k.slice(2) } : { type: "game", id: k.slice(2) }));
@@ -611,6 +611,7 @@
     if (!R.series && unnamedSides().length) return back(NEED_NAMES);
     if (id === "bomb" && players.length < 2) return back("القنبلة تبي لاعبين على الأقل");
     if (id === "odd" && players.length < 3) return back("مين الدخيل يبي 3 لاعبين على الأقل");
+    if (id === "draw" && players.length < 2) return back("ارسم وخمّن يبي لاعبين على الأقل");
     if (id === "about" && players.length < 3) return back("عنّي يبي 3 لاعبين على الأقل");
     if (id === "split" && players.length < 3) return back("تقاسم ولا تخون يبي 3 لاعبين على الأقل");
     if (id === "survive" && new Set(players.map((p) => R.players[p].team)).size < 2) return back("البقاء يبي لاعبين من طرفين على الأقل");
@@ -1008,7 +1009,7 @@
     const group = (label, keys, hint) => h("div", { class: "field" }, h("label", {}, label), hint ? h("span", { class: "cd-hint" }, hint) : null, h("div", { class: "chips" }, keys.map((k) => chip(k[0], k[1]))));
     const catKeys = ["board", "ten", "hex", "bomb", "ladder", "survive", "pyramid", "map"].map((id) => ["g:" + id, id === "hex" ? "فريقين بس" : ""]);
     const miniKeys = window.MINI.LIST.map((m) => ["m:" + m.id]);
-    const NOCAT = ["g:move", "g:fib", "g:rank", "g:case", "g:about", "g:story", "g:odd", "g:split"];
+    const NOCAT = ["g:move", "g:fib", "g:rank", "g:case", "g:about", "g:draw", "g:draw", "g:story", "g:odd", "g:split"];
     const usesCats = pick.some((k) => k.startsWith("g:") && !NOCAT.includes(k));
     const noCats = usesCats && !(V.cats || []).length;
     const dice = () => {
@@ -1185,7 +1186,7 @@
 
   function guessForm(label, ph) {
     const inp = h("input", { class: "input", id: "o-guess", placeholder: ph || "اكتب إجابة", autocomplete: "off", maxlength: "40" });
-    return h("form", { class: "field", onsubmit: (e) => { e.preventDefault(); const v = inp.value.trim(); if (v) { send({ k: "guess", text: v }); inp.value = ""; } inp.focus(); } },
+    return h("form", { class: "field", onsubmit: (e) => { e.preventDefault(); const v = inp.value.trim(); inp.value = ""; if (v) send({ k: "guess", text: v }); const el = document.getElementById("o-guess"); if (el) el.focus(); } },
       h("label", { for: "o-guess" }, label), h("div", { class: "q-row", style: "flex-wrap:nowrap" }, inp, h("button", { class: "btn btn-gold", type: "submit" }, "أرسل")));
   }
 
@@ -1856,6 +1857,119 @@
         r.ap ? h("p", { class: "feed ok", style: "margin:0" }, r.author + " خدع " + (r.ap / 50) + " ياخذ +" + r.ap) : null,
         isOwner() ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "abnext" }) }, last ? "شوف النتيجة" : "الجمل الجاية") : h("p", { class: "muted" }, "المضيف يكمل.")));
     }
+    b.append(wrap, ownerBar());
+  };
+
+  /* ---------- ارسم وخمّن (الغرفة): الرسمة تطلع عند الكل على طول، والباقين يكتبون تخمينهم ---------- */
+  const DRAW_ROOM_SECS = 75000;
+  const dwKey = (p) => (pidCode(p) % 40) + 3;
+  const dwEnc = (w, p) => [...w].map((ch) => String.fromCharCode(ch.charCodeAt(0) + dwKey(p))).join("");
+  const dwDec = (s, p) => [...String(s || "")].map((ch) => String.fromCharCode(ch.charCodeAt(0) - dwKey(p))).join("");
+  const dwHint = (w, shown) => [...w].map((ch, i) => (ch === " " ? "  " : shown.includes(i) ? ch : "_")).join(" ");
+  MAKERS.draw = function () {
+    const ps = shuffle(roomPlayers());
+    const total = Math.min(8, ps.length < 4 ? ps.length * 2 : ps.length);
+    const g = { id: "draw", stage: "intro", round: 0, total, drawer: null, wenc: null, hint: "", strokes: [], feed: [], got: [], word: null, swapped: false, endsAt: null, turnTeam: null };
+    R.game = g;
+    let word = null, shown = [];
+    const used = new Set();
+    const guessers = () => roomPlayers().filter((p) => p !== g.drawer);
+    function pickWord() {
+      const lvl = g.round <= Math.ceil(total / 3) ? 1 : g.round <= Math.ceil((2 * total) / 3) ? 2 : 3;
+      const pool = J.drawWords(lvl).filter((x) => !used.has(x.w));
+      const w = (pool.length ? pool : J.drawWords(lvl))[Math.floor(Math.random() * (pool.length || J.drawWords(lvl).length))];
+      used.add(w.w); word = w.w; shown = [];
+      const disp = J.wordShow(word);
+      g.wenc = dwEnc(disp, g.drawer); g.hint = dwHint(disp, shown);
+    }
+    function round() {
+      clearTimers();
+      g.round++; g.drawer = ps[(g.round - 1) % ps.length];
+      if (!R.players[g.drawer] || !R.players[g.drawer].on) { const on = roomPlayers(); if (!on.length) return finish(); g.drawer = on[(g.round - 1) % on.length]; }
+      g.turnTeam = teamOf(g.drawer);
+      g.strokes = []; g.feed = []; g.got = []; g.word = null; g.swapped = false;
+      pickWord();
+      g.stage = "draw"; g.endsAt = Date.now() + DRAW_ROOM_SECS;
+      later(DRAW_ROOM_SECS / 2, () => { if (g.stage !== "draw") return; const disp = J.wordShow(word), idx = [...disp].map((c, i) => i).filter((i) => disp[i] !== " " && !shown.includes(i)); if (idx.length > 2) { shown.push(idx[Math.floor(Math.random() * idx.length)]); g.hint = dwHint(disp, shown); broadcast(); } });
+      later(DRAW_ROOM_SECS, reveal);
+      broadcast();
+    }
+    function reveal() {
+      if (g.stage !== "draw") return; clearTimers();
+      g.word = J.wordShow(word); g.wenc = null; g.stage = "reveal"; g.endsAt = null; broadcast();
+    }
+    return {
+      act(p, a) {
+        const owner = p === R.owner, t = teamOf(p), drawer = p === g.drawer && g.stage === "draw";
+        if (a.k === "dwnext" && owner && (g.stage === "intro" || g.stage === "reveal")) { if (g.round >= g.total) finish(); else round(); }
+        else if (a.k === "dws" && drawer && a.s && Array.isArray(a.s.p)) {
+          const s = { i: String(a.s.i || "").slice(0, 16), c: Math.max(0, Math.min(5, a.s.c | 0)), w: Math.max(0, Math.min(2, a.s.w | 0)), p: a.s.p.slice(0, 800).map((v) => Math.max(0, Math.min(1000, v | 0))) };
+          const k = g.strokes.findIndex((x) => x.i === s.i);
+          if (k >= 0) g.strokes[k] = s; else if (g.strokes.length < 300) g.strokes.push(s);
+          broadcast();
+        } else if (a.k === "dwundo" && drawer) { g.strokes.pop(); broadcast(); }
+        else if (a.k === "dwclr" && drawer) { g.strokes = []; broadcast(); }
+        else if (a.k === "dwnew" && drawer && !g.swapped && !g.strokes.length) { g.swapped = true; pickWord(); broadcast(); }
+        else if (a.k === "dwg" && g.stage === "draw" && p !== g.drawer && inGame(t) && !g.got.includes(p)) {
+          const txt = String(a.text || "").trim().slice(0, 30); if (!txt) return;
+          if (J.wordHit(word, txt)) {
+            const pts = Math.max(100, 300 - g.got.length * 50);
+            g.got.push(p); addScore(t, pts);
+            if (inGame(teamOf(g.drawer))) addScore(teamOf(g.drawer), 50);
+            g.feed.push({ n: pname(p), ok: 1, pts });
+            if (guessers().every((x) => g.got.includes(x))) { g.feed = g.feed.slice(-12); return reveal(); }
+          } else g.feed.push({ n: pname(p), t: J.wordNear(word, txt) ? null : txt, near: J.wordNear(word, txt) ? 1 : 0 });
+          g.feed = g.feed.slice(-12);
+          broadcast();
+        } else if (a.k === "dwskip" && owner && g.stage === "draw") reveal();
+      }
+    };
+  };
+  // لوحة الجولة: نفسها بين التحديثات عشان الخط ما ينقطع
+  let dwB = { rk: null, board: null, me: false }, dwSendT = null;
+  VIEWS.draw = function (b, g) {
+    const wrap = h("div", { class: "rg-wrap" }), amIn = inGame(myTeam());
+    if (g.stage === "intro") {
+      wrap.append(introPanel({ id: "draw", name: "ارسم وخمّن" }, ["كل جولة واحد يرسم كلمة سرية، والرسمة تطلع عند الكل وهو يرسم.", "الباقين يكتبون تخمينهم. أول واحد يعرفها: +300، وبعده أقل (أقل شي 100).", "والرسّام ياخذ +50 عن كل واحد يعرفها. ممنوع الحروف والأرقام!"], "ابدأ أول رسمة", "dwnext"));
+      return b.append(wrap, ownerBar());
+    }
+    const rk = V.code + "|" + g.round, me = g.drawer === pid && g.stage === "draw";
+    if (dwB.rk !== rk || dwB.me !== me) {
+      const send1 = (s) => send({ k: "dws", s: { i: s.i, c: s.c, w: s.w, p: s.p.slice() } });
+      dwB = { rk, me, board: J.SKETCH.board({ canDraw: me, strokes: me ? [] : (g.strokes || []).slice(),
+        onLive: (s, first) => { if (first) return send1(s); if (!dwSendT) dwSendT = setTimeout(() => { dwSendT = null; send1(s); }, 160); },
+        onEnd: (s) => { clearTimeout(dwSendT); dwSendT = null; send1(s); },
+        onUndo: () => send({ k: "dwundo" }), onClear: () => send({ k: "dwclr" }) }) };
+    }
+    const board = dwB.board;
+    if (!me) board.set((g.strokes || []).slice());
+    else if (g.stage !== "draw") board.setCan(false);
+    const head = "الرسمة " + g.round + " من " + g.total + " · يرسم " + ((V.players[g.drawer] || {}).name || "");
+    const side = h("div", { class: "dw-side" });
+    if (g.stage === "draw") {
+      side.append(timerLine(head, g.left));
+      if (me) {
+        side.append(h("div", { class: "dw-word" }, h("small", {}, "ارسم (لا تقولها!):"), dwDec(g.wenc, pid)));
+        if (!g.swapped && !(g.strokes || []).length) side.append(h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => send({ k: "dwnew" }) }, "كلمة ثانية (مرة وحدة)"));
+        side.append(h("p", { class: "muted", style: "margin:0" }, "عرفوها: " + g.got.length + " من " + V.order.filter((p) => p !== g.drawer && V.players[p].on && inGame(V.players[p].team)).length));
+      } else {
+        side.append(h("p", { class: "dw-hint", "aria-label": "تلميح: عدد الحروف" }, g.hint));
+        if (g.got.includes(pid)) side.append(h("p", { class: "feed ok", style: "margin:0" }, "✓ عرفتها! استنى الباقين."));
+        else if (amIn) {
+          const inp = h("input", { class: "input", id: "dw-in", placeholder: "وش هذي؟", autocomplete: "off", maxlength: "30" });
+          side.append(h("form", { class: "field", style: "width:100%", onsubmit: (e) => { e.preventDefault(); const v = inp.value.trim(); inp.value = ""; if (v) send({ k: "dwg", text: v }); const el = document.getElementById("dw-in"); if (el) el.focus(); } },
+            h("label", { for: "dw-in" }, "تخمينك"), h("div", { class: "q-row", style: "flex-wrap:nowrap" }, inp, h("button", { class: "btn btn-gold", type: "submit" }, "أرسل"))));
+        } else side.append(h("p", { class: "muted" }, "تتفرج على هالرسمة."));
+      }
+    } else {
+      side.append(h("p", { class: "rg-head", style: "margin:0" }, head),
+        h("div", { class: "dw-word" }, h("small", {}, "الكلمة كانت:"), g.word || ""),
+        h("p", { class: "muted", style: "margin:0" }, g.got.length ? "عرفوها: " + g.got.map((p) => (V.players[p] || {}).name).join("، ") : "محد عرفها 😅"),
+        isOwner() ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "dwnext" }) }, g.round >= g.total ? "شوف النتيجة" : "الرسمة الجاية") : h("p", { class: "muted", style: "margin:0" }, "المضيف يكمل."));
+    }
+    if (g.feed.length) side.append(h("ul", { class: "dw-feed", "aria-live": "polite" }, g.feed.slice().reverse().map((f) => h("li", { class: f.ok ? "ok" : f.near ? "near" : "" }, f.n + ": " + (f.ok ? "عرفها ✓ +" + f.pts : f.near ? "قريب 🔥" : f.t)))));
+    wrap.append(h("div", { class: "dw-play" }, board.el, side));
+    if (isOwner() && g.stage === "draw") wrap.append(h("button", { class: "btn btn-soft btn-sm", type: "button", style: "justify-self:start", onclick: () => send({ k: "dwskip" }) }, "اكشف الكلمة"));
     b.append(wrap, ownerBar());
   };
 

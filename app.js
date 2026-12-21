@@ -256,6 +256,7 @@
   };
   const hexPts = (cx, cy, s) => [0, 1, 2, 3, 4, 5].map((i) => { const a = Math.PI / 180 * (60 * i - 90); return (cx + s * Math.cos(a)).toFixed(1) + "," + (cy + s * Math.sin(a)).toFixed(1); }).join(" ");
   const ART = {
+    draw: () => `<svg viewBox="0 0 320 150" aria-hidden="true"><rect x="60" y="18" width="200" height="114" rx="14" class="f-raised"/><path d="M92 104 q22 -58 46 -14 t44 -12 t40 -30" fill="none" stroke-width="7" stroke-linecap="round" style="stroke:var(--coral)"/><circle cx="118" cy="52" r="13" fill="none" stroke-width="6" style="stroke:var(--sky)"/><path d="M226 30 l26 -14 8 12 -26 16z" class="f-gold"/><path d="M226 30 l8 12 -12 4z" class="f-muted"/></svg>`,
     board: () => { let s = ""; const vals = [200, 400, 600]; for (let c = 0; c < 6; c++) { s += `<rect x="${22 + c * 47}" y="18" width="41" height="22" rx="5" class="f-line"/>`; for (let r = 0; r < 3; r++) { const used = (c + r) % 4 === 0; s += `<rect x="${22 + c * 47}" y="${46 + r * 30}" width="41" height="25" rx="5" class="${used ? "f-teal" : "f-raised"}"/>`; if (!used) s += `<text x="${42.5 + c * 47}" y="${64 + r * 30}" text-anchor="middle" class="f-gold svg-t" font-size="13">${vals[r]}</text>`; } } return `<svg viewBox="0 0 320 150" aria-hidden="true">${s}</svg>`; },
     ten: () => { let s = ""; for (let i = 0; i < 10; i++) { const col = i < 5 ? 0 : 1, row = i % 5, x = col ? 30 : 170, y = 14 + row * 25; const on = [0, 1, 3, 5, 6].includes(i); s += `<rect x="${x}" y="${y}" width="120" height="20" rx="5" class="${on ? "f-teal" : "f-raised"}"/><text x="${x + 110}" y="${y + 15}" text-anchor="end" class="${on ? "f-bg" : "f-muted"} svg-t" font-size="13">${i + 1}</text>`; if (on) s += `<rect x="${x + 12}" y="${y + 8}" width="${50 + (i * 13) % 40}" height="5" rx="2" class="f-bg"/>`; } return `<svg viewBox="0 0 320 150" aria-hidden="true">${s}</svg>`; },
     hex: () => { const L = ["ج", "م", "ع", "ة", "ر", "س", "ق", "ل", "ب", "ن", "ف", "ك"]; let s = "", k = 0; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { const cx = 92 + c * 44 + (r % 2 ? 22 : 0), cy = 36 + r * 38; const cls = [1, 5, 6, 7].includes(k) ? "f-sky" : [8, 2].includes(k) ? "f-gold" : "f-raised"; s += `<polygon points="${hexPts(cx, cy, 24)}" class="${cls}"/><text x="${cx}" y="${cy + 7}" text-anchor="middle" class="${cls === "f-raised" ? "f-text" : "f-bg"} svg-t" font-size="18">${L[k++]}</text>`; } return `<svg viewBox="0 0 320 150" aria-hidden="true"><rect x="68" y="6" width="5" height="138" rx="2" class="f-sky"/><rect x="268" y="6" width="5" height="138" rx="2" class="f-sky"/>${s}</svg>`; },
@@ -375,6 +376,72 @@
     };
     new MutationObserver(() => { if (!t) t = setTimeout(scan, 0); }).observe(document.body, { childList: true, subtree: true });
   })();
+
+  /* ---------- لوحة الرسم (ارسم وخمّن: الشاشة والغرفة) ----------
+     الخطوط: { i, c, w, p:[x,y,x,y…] } والإحداثيات من 0 لـ1000 بالعرض و0 لـ750 بالطول */
+  const SKETCH = (() => {
+    const COLORS = ["#1d1b16", "#d0453a", "#2f6fd6", "#2a9255", "#e0a526", "#ffffff"], SIZES = [5, 11, 26];
+    const W = 1000, H = 750;
+    function paint(cv, strokes) {
+      const ctx = cv.getContext("2d"), k = cv.width / W;
+      ctx.fillStyle = "#fffdf7"; ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      (strokes || []).forEach((s) => {
+        const p = s.p || []; if (p.length < 2) return;
+        ctx.strokeStyle = COLORS[s.c] || COLORS[0]; ctx.fillStyle = ctx.strokeStyle; ctx.lineWidth = (SIZES[s.w] || SIZES[0]) * k;
+        if (p.length === 2) { ctx.beginPath(); ctx.arc(p[0] * k, p[1] * k, ctx.lineWidth / 2, 0, Math.PI * 2); ctx.fill(); return; }
+        ctx.beginPath(); ctx.moveTo(p[0] * k, p[1] * k);
+        for (let j = 2; j < p.length; j += 2) ctx.lineTo(p[j] * k, p[j + 1] * k);
+        ctx.stroke();
+      });
+    }
+    // لوحة وحدة تبقى نفسها بين الرسمات عشان الخط ما ينقطع لو تحدثت الشاشة
+    function board(o) {
+      const st = { strokes: o.strokes || [], c: 0, w: 0, cur: null, n: 0, can: !!o.canDraw };
+      const cv = h("canvas", { class: "sk-cv", width: 1000, height: 750, "aria-label": "لوحة الرسم" });
+      const tools = h("div", { class: "sk-tools" });
+      const el = h("div", { class: "sk" }, cv, tools);
+      const pt = (e) => { const r = cv.getBoundingClientRect(); return [Math.round(Math.max(0, Math.min(W, ((e.clientX - r.left) / r.width) * W))), Math.round(Math.max(0, Math.min(H, ((e.clientY - r.top) / r.height) * H)))]; };
+      const redraw = () => paint(cv, st.strokes);
+      cv.addEventListener("pointerdown", (e) => {
+        if (!st.can) return; e.preventDefault();
+        try { cv.setPointerCapture(e.pointerId); } catch (_) { /* */ }
+        st.cur = { i: Date.now().toString(36) + (st.n++), c: st.c, w: st.w, p: pt(e) };
+        st.strokes.push(st.cur); redraw(); o.onLive && o.onLive(st.cur, true);
+      });
+      cv.addEventListener("pointermove", (e) => {
+        if (!st.cur) return; e.preventDefault();
+        const [x, y] = pt(e), p = st.cur.p, dx = x - p[p.length - 2], dy = y - p[p.length - 1];
+        if (dx * dx + dy * dy < 16) return;
+        if (p.length >= 800) return;
+        p.push(x, y); redraw(); o.onLive && o.onLive(st.cur, false);
+      });
+      const up = () => { if (!st.cur) return; const s = st.cur; st.cur = null; o.onEnd && o.onEnd(s); };
+      cv.addEventListener("pointerup", up); cv.addEventListener("pointercancel", up); cv.addEventListener("lostpointercapture", () => { /* يكمل لو رجعت اللوحة */ });
+      cv.style.touchAction = "none";
+      function renderTools() {
+        tools.innerHTML = ""; tools.hidden = !st.can;
+        if (!st.can) return;
+        COLORS.forEach((c, i) => tools.append(h("button", { class: "sk-c", type: "button", style: "--k:" + c, "aria-pressed": st.c === i ? "true" : "false", "aria-label": i === 5 ? "ممحاة" : "لون " + (i + 1), onclick: () => { st.c = i; if (i === 5) st.w = 2; renderTools(); } }, i === 5 ? "🧽" : "")));
+        SIZES.forEach((s, i) => tools.append(h("button", { class: "sk-w", type: "button", "aria-pressed": st.w === i ? "true" : "false", "aria-label": "سماكة " + (i + 1), onclick: () => { st.w = i; renderTools(); } }, h("i", { style: `width:${4 + i * 5}px;height:${4 + i * 5}px` }))));
+        tools.append(h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => { if (!st.strokes.length) return; st.strokes.pop(); redraw(); o.onUndo && o.onUndo(); } }, "↩️ تراجع"),
+          h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => { st.strokes = []; redraw(); o.onClear && o.onClear(); } }, "🗑️ امسح"));
+      }
+      renderTools(); redraw();
+      return {
+        el, cv,
+        get strokes() { return st.strokes; },
+        set(strokes) { if (st.cur) return; st.strokes = strokes || []; redraw(); },
+        setCan(v) { st.can = !!v; if (!v) st.cur = null; renderTools(); },
+        reset() { st.strokes = []; st.cur = null; redraw(); }
+      };
+    }
+    return { paint, board, COLORS };
+  })();
+  const drawWords = (d) => { const all = window.DRAWW || []; const pool = all.filter((x) => !d || x.d === d); return (pool.length ? pool : all); };
+  const wordShow = (w) => String(w).split("|")[0];
+  const wordHit = (w, guess) => { const g = norm(guess); return !!g && String(w).split("|").some((x) => norm(x) === g); };
+  const wordNear = (w, guess) => { const g = norm(guess); return g.length >= 3 && String(w).split("|").some((x) => { const n = norm(x); return n !== g && n.length >= 3 && (n.includes(g) || g.includes(n)); }); };
 
   /* ---------- سوق الكوين ----------
      🪙 كوين غير النقاط: فايز كل لعبة الوحيد ياخذ كوين (وزيادة بالتاج والسلسلة). النقاط للترتيب بس.
@@ -721,6 +788,7 @@
     { id: "odd", name: "مين الدخيل؟", c: "var(--teal)", desc: "كلكم نفس السؤال إلا واحد، وهو نفسه ما يدري. جاوبوا بالسر واكشفوه.", tags: ["3-12 لاعب", "خداع وكشف"], fresh: true, start: startOdd },
     { id: "split", name: "تقاسم ولا تخون؟", c: "var(--gold)", desc: "اثنين يجمعون كنز مع بعض، وبعدين كل واحد يقرر بالسر: يقاسم ولا ياخذه كله؟ والباقين يتوقعون وش بيصير.", tags: ["3-12 لاعب", "ثقة وخيانة"], fresh: true, start: startSplit },
     { id: "mix", name: "الخلطة", c: "var(--gold)", desc: "9 جولات: جولتين أسئلة ثم تحدي، والأسئلة تصعب مع الوقت.", tags: ["2-4 فرق", "أسئلة + تحديات"], fresh: true, start: startMix },
+    { id: "draw", name: "ارسم وخمّن", c: "var(--coral)", desc: "واحد يرسم كلمة سرية في 60 ثانية، وفريقه يخمّن. كل ما عرفوها أسرع زادت النقاط.", tags: ["2-4 فرق", "رسم"], fresh: true, start: startDraw },
     { id: "mini", name: "تحديات سريعة", c: "var(--teal)", desc: "ألعاب مهارة بدون أسئلة: سرعة، ذاكرة، تركيز. الأفضل ياخذ الجولة.", tags: ["2-4 فرق", "مهارة"], fresh: true, start: () => startMini(null) }
   ];
   function renderMinis() {
@@ -1274,6 +1342,70 @@
     function bank() { const v = unbanked(); addScore(st.team, v); sfx.good(); st.msg = { t: `${S.teams[st.team].name} حفظوا ${v} نقطة.`, c: tc(st.team) }; st.phase = "done"; render(); }
     G.cleanup = () => { if (timer) timer.stop(); };
     render();
+  }
+
+  /* ---------- ارسم وخمّن (الشاشة الوحدة): واحد يرسم على الشاشة، وفريقه يصارخون بالجواب ---------- */
+  const DRAW_SECS = 60, DRAW_PTS = (left) => (left >= 40 ? 300 : left >= 20 ? 200 : 100);
+  function startDraw() {
+    G.noTeams = false;
+    const per = S.teams.length > 2 ? 2 : 3, total = S.teams.length * per;
+    const st = { turn: 0, team: 0, phase: "ready", word: null, peek: false, msg: null, used: new Set() };
+    let timer = null, sk = null;
+    function newWord() {
+      const lvl = st.turn < S.teams.length ? 1 : st.turn < total - S.teams.length ? 2 : 3;
+      const pool = drawWords(lvl).filter((x) => !st.used.has(x.w));
+      const w = pick(pool.length ? pool : drawWords(lvl)); st.used.add(w.w); st.word = w.w;
+    }
+    function render() {
+      if (timer && st.phase !== "draw") { timer.stop(); timer = null; }
+      setTurn(st.team);
+      const b = body(); b.innerHTML = "";
+      const head = h("div", { class: "turn-bar" }, turnPill(st.team, "يرسم واحد من "), h("span", { class: "muted", style: "font-weight:600" }, "الرسمة " + (st.turn + 1) + " من " + total));
+      const wrap = h("div", { class: "dw-wrap" }, head);
+      if (st.phase === "ready") {
+        wrap.append(h("div", { class: "panel dw-ready" },
+          h("p", { class: "rg-q", style: "margin:0" }, "واحد من " + S.teams[st.team].name + " يجي للشاشة، والباقين لا يطالعون 🙈"),
+          st.peek ? h("div", { class: "dw-word" }, h("small", {}, "ارسم:"), wordShow(st.word)) : h("p", { class: "muted", style: "margin:0" }, "الرسّام بس يضغط «شوف الكلمة»."),
+          h("div", { class: "q-row" },
+            st.peek ? h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: go }, "حفظتها، ابدأ الرسم (" + DRAW_SECS + " ثانية)")
+              : h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: () => { st.peek = true; sfx.click(); render(); } }, "👀 شوف الكلمة"),
+            st.peek ? h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => { newWord(); render(); } }, "كلمة ثانية") : null),
+          h("p", { class: "muted", style: "margin:0;font-size:.9rem" }, "بدون حروف ولا أرقام. فريقك يصارخ بالجواب: أسرع = نقاط أكثر (300 ثم 200 ثم 100).")));
+      } else if (st.phase === "draw") {
+        if (!sk) sk = SKETCH.board({ canDraw: true });
+        timer = timer || makeTimer(DRAW_SECS, { onEnd: () => end(false) }).start();
+        wrap.append(h("div", { class: "dw-play" }, sk.el,
+          h("div", { class: "dw-side" }, timer.el,
+            h("p", { class: "muted", style: "margin:0" }, "الحين بـ ", h("b", { class: "num" }, DRAW_PTS(timer.left))),
+            h("button", { class: "btn btn-good", type: "button", "data-go": true, onclick: () => end(true) }, "عرفوها ✓"),
+            h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => end(false) }, "ما عرفوها"))));
+      } else {
+        wrap.append(h("div", { class: "dw-play" }, sk ? sk.el : null,
+          h("div", { class: "dw-side" },
+            h("div", { class: "dw-word" }, h("small", {}, "الكلمة:"), wordShow(st.word)),
+            h("div", { class: "notice", style: `--c:${st.msg.c}` }, st.msg.t),
+            h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: next }, st.turn + 1 >= total ? "شوف النتيجة" : "الرسمة الجاية"))));
+        if (sk) sk.setCan(false);
+      }
+      b.append(wrap);
+      const g = b.querySelector("[data-go]"); if (g) g.focus({ preventScroll: true });
+    }
+    function go() { st.phase = "draw"; sk = null; timer = null; sfx.click(); render(); }
+    function end(ok) {
+      if (st.phase !== "draw") return;
+      const left = timer ? timer.left : 0;
+      if (timer) { timer.stop(); timer = null; }
+      if (ok) { const p = DRAW_PTS(left); addScore(st.team, p); sfx.good(); st.msg = { t: S.teams[st.team].name + " عرفوها! +" + p, c: tc(st.team) }; }
+      else { sfx.bad(); st.msg = { t: "ما أحد عرفها هالمرة.", c: "var(--coral)" }; }
+      st.phase = "end"; render();
+    }
+    function next() {
+      st.turn++;
+      if (st.turn >= total) return showResults();
+      st.team = st.turn % S.teams.length; st.phase = "ready"; st.peek = false; sk = null; newWord(); render();
+    }
+    G.cleanup = () => { if (timer) timer.stop(); };
+    newWord(); render();
   }
 
   /* ---------- ركّز معي: قصة ثم 3 أسئلة (مشتركة مع الغرفة) ---------- */
@@ -2406,5 +2538,5 @@
   renderSound(); heroHex(); renderTeams(); renderCats(); renderGames(); renderScreens(); renderScores();
 
   /* shared with online.js */
-  window.J = { TTS, ttsText, SHOP, ITEM, shopPrice, announce, h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, renderMinis, MIX_PLAN, MIX_PTS, mixLvl, mixTrack, storyDeal, storyBuild, storyGrade, storyPts, storyText, storyQ, storyReview, STORY_READ, MAP, ODD_TWIST, oddDeal, oddHint, oddGrade, oddCards, oddVerdict, SPLIT_ADD, SPLIT_BET, SPLIT_FIN, SPLIT_Q, SPLIT_TALK, SPLIT_FTALK, splitBase, splitGrade, splitFinal, splitPair, splitRep, splitGrudge, splitPotEl, splitVs, splitChoice, splitBetOpts, splitBets, splitBetRes, splitCards, splitAt, splitVerdict, splitFx, splitBoard, plusTxt, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
+  window.J = { TTS, ttsText, SKETCH, drawWords, wordShow, wordHit, wordNear, SHOP, ITEM, shopPrice, announce, h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, renderMinis, MIX_PLAN, MIX_PTS, mixLvl, mixTrack, storyDeal, storyBuild, storyGrade, storyPts, storyText, storyQ, storyReview, STORY_READ, MAP, ODD_TWIST, oddDeal, oddHint, oddGrade, oddCards, oddVerdict, SPLIT_ADD, SPLIT_BET, SPLIT_FIN, SPLIT_Q, SPLIT_TALK, SPLIT_FTALK, splitBase, splitGrade, splitFinal, splitPair, splitRep, splitGrudge, splitPotEl, splitVs, splitChoice, splitBetOpts, splitBets, splitBetRes, splitCards, splitAt, splitVerdict, splitFx, splitBoard, plusTxt, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
 })();

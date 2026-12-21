@@ -1201,6 +1201,25 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
 .ab-who button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: var(--gold-ink); }
 .ab-who button { font-size: .95rem; }
 .rg-opt.ab-liar { border-color: var(--coral); background: color-mix(in srgb, var(--coral) 14%, var(--surface)); }
+.sk { display: grid; gap: 10px; min-width: 0; }
+.sk-cv { width: 100%; height: auto; aspect-ratio: 4 / 3; border-radius: 16px; border: 1.5px solid var(--line); background: #fffdf7; touch-action: none; cursor: crosshair; display: block; }
+.sk-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sk-c, .sk-w { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--line); background: var(--k, var(--bg-2)); display: inline-grid; place-items: center; font-size: 1.1rem; }
+.sk-w { background: var(--bg-2); }
+.sk-w i { display: block; border-radius: 50%; background: var(--text); }
+.sk-c[aria-pressed="true"], .sk-w[aria-pressed="true"] { outline: 3px solid var(--gold); outline-offset: 2px; }
+.dw-wrap { display: grid; gap: 16px; }
+.dw-play { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 18px; align-items: start; }
+.dw-side { display: grid; gap: 12px; justify-items: start; }
+.dw-ready { text-align: center; align-items: center; }
+.dw-word { display: grid; gap: 2px; padding: 12px 22px; border-radius: 16px; background: var(--gold); color: var(--gold-ink); font-family: var(--display, inherit); font-size: clamp(1.6rem, 4vw, 2.4rem); font-weight: 800; line-height: 1.2; }
+.dw-word small { font-size: .85rem; font-weight: 700; opacity: .8; }
+.dw-hint { letter-spacing: .35em; font-weight: 800; font-size: 1.4rem; direction: rtl; }
+.dw-feed { display: grid; gap: 4px; max-height: 200px; overflow: auto; margin: 0; padding: 0; list-style: none; font-size: .92rem; }
+.dw-feed li { padding: 4px 10px; border-radius: 10px; background: var(--bg-2); }
+.dw-feed li.ok { background: color-mix(in srgb, var(--good) 18%, var(--surface)); color: var(--good); font-weight: 700; }
+.dw-feed li.near { background: color-mix(in srgb, var(--gold) 20%, var(--surface)); }
+@media (max-width: 760px) { .dw-play { grid-template-columns: 1fr; } .dw-side { justify-items: stretch; } }
 </style>
 </head>
 <body>
@@ -1605,6 +1624,7 @@ window.addEventListener("error", function (e) {
 <script src="fib-data.js?v=1"></script>
 <script src="story-data.js?v=3"></script>
 <script src="odd-data.js?v=1"></script>
+<script src="draw-data.js?v=1"></script>
 <script src="online.js?v=28"></script>
 <!-- motion layer: loads last so the games work even if these CDNs are slow -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
