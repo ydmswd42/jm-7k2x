@@ -521,20 +521,22 @@
   const FIB_DEF = { id: "fib", name: "فخ الإجابة", c: "var(--coral)", roomOnly: true, short: "اكتب كذبة مقنعة، وصوّت على الجواب الصح.", desc: "سؤال جوابه غريب. كل واحد يكتب كذبة مقنعة، وبعدين الكل يصوّت على الصح. تكسب لو عرفت الصح، أو لو انخدع أحد بكذبتك." };
   const RANK_DEF = { id: "rank", name: "الترتيب السري", c: "var(--teal)", roomOnly: true, short: "واحد يرتب حسب معيار سري، والباقين يخمنون.", desc: "واحد يرتب 5 أشياء حسب معيار سري مثل «الأغلى»، والباقين يخمنون المعيار من 4 خيارات." };
   const CASE_DEF = { id: "case", name: "قضية جَمعة", c: "var(--sky)", roomOnly: true, short: "قصة غامضة وأدلة. مين المذنب؟", desc: "4 مشتبهين وأدلة تنكشف على 3 مراحل. تتهم مرة وحدة، وكل ما بدّرت وصدقت زادت نقاطك." };
-  const ROOM_GAMES = [FIB_DEF, RANK_DEF, CASE_DEF];
+  const ABOUT_DEF = { id: "about", name: "عنّي", c: "var(--gold)", roomOnly: true, short: "3 جمل عنك، وحدة كذب. مين كاتبها؟", desc: "كل واحد يكتب 3 جمل عن نفسه، وحدة منها كذب. تطلع بدون اسم: خمّنوا صاحبها ووش الكذبة." };
+  const ROOM_GAMES = [FIB_DEF, RANK_DEF, CASE_DEF, ABOUT_DEF];
   MOVE_DEF.roomOnly = true; MOVE_DEF.short = "أوامر حركية: أول واحد يسويها ياخذ النقطة.";
   MOVE_DEF.desc = "يطلع أمر مثل «أول واحد يوقف». سووه، والمضيف يحكم مين الأول.";
   const ROOM_ART = {
     move: MOVE_ART,
     fib: () => `<svg viewBox="0 0 320 150" aria-hidden="true"><rect x="70" y="30" width="110" height="56" rx="14" class="f-raised"/><rect x="140" y="64" width="110" height="56" rx="14" class="f-gold"/><path d="M180 86 l-14 18 4 -18z" class="f-raised"/><text x="125" y="66" text-anchor="middle" font-size="26" class="f-muted svg-t">؟</text><text x="195" y="100" text-anchor="middle" font-size="22" class="svg-t" style="fill:var(--gold-ink)">صح</text></svg>`,
     rank: () => `<svg viewBox="0 0 320 150" aria-hidden="true">${[0, 1, 2, 3].map((i) => `<rect x="${90 + i * 8}" y="${22 + i * 28}" width="${150 - i * 16}" height="20" rx="8" class="${i === 0 ? "f-gold" : "f-raised"}"/><text x="${80}" y="${37 + i * 28}" text-anchor="middle" font-size="15" class="f-muted svg-t">${i + 1}</text>`).join("")}<text x="262" y="66" font-size="40" text-anchor="middle" class="f-gold svg-t">؟</text></svg>`,
+    about: () => `<svg viewBox="0 0 320 150" aria-hidden="true">${[0, 1, 2].map((i) => `<rect x="70" y="${24 + i * 36}" width="170" height="24" rx="10" class="${i === 1 ? "f-gold" : "f-raised"}"/><text x="56" y="${42 + i * 36}" text-anchor="middle" font-size="16" class="f-muted svg-t">${i + 1}</text>`).join("")}<text x="268" y="92" font-size="40" text-anchor="middle" class="svg-t">🤥</text></svg>`,
     case: () => `<svg viewBox="0 0 320 150" aria-hidden="true"><circle cx="150" cy="68" r="38" fill="none" stroke-width="10" class="s-muted" style="stroke:var(--gold)"/><path d="M178 96 L222 136" stroke-width="14" stroke-linecap="round" class="s-muted" style="stroke:var(--gold)"/><path d="M134 58 q16 -14 32 0" fill="none" stroke-width="5" stroke-linecap="round" class="s-muted"/><circle cx="150" cy="80" r="5" class="f-muted"/></svg>`
   };
   const OGAMES = [...J.GAMES, MOVE_DEF, ...ROOM_GAMES];
   const gameName = (id) => (OGAMES.find((x) => x.id === id) || {}).name || "";
   const SERIES_GAMES = ["board", "ten", "hex", "bomb", "ladder", "survive", "pyramid", "map"];
   // every pickable round of the challenge: "g:<game>" (category games, room games) and "m:<quick challenge>"
-  const chalKeys = () => [...SERIES_GAMES.map((id) => "g:" + id), "g:move", "g:fib", "g:rank", "g:case", "g:story", "g:odd", "g:split", ...window.MINI.LIST.map((x) => "m:" + x.id)];
+  const chalKeys = () => [...SERIES_GAMES.map((id) => "g:" + id), "g:move", "g:fib", "g:rank", "g:case", "g:about", "g:story", "g:odd", "g:split", ...window.MINI.LIST.map((x) => "m:" + x.id)];
 
   // الصفحة الرئيسية: بطاقات ألعاب الغرفة، تفتح الغرفة
   (function renderRoomGames() {
@@ -550,7 +552,7 @@
     const players = R.order.filter((p) => R.players[p].on && inGame(R.players[p].team));
     if (R.teamCount < 2) { syncSides(false); return toast("البطولة تحتاج طرفين على الأقل: فريقين، أو فريق ولاعب لحاله"); }
     if (unnamedSides().length) { syncSides(false); return toast(NEED_NAMES); }
-    const ok = (id) => (id !== "hex" || R.teamCount === 2) && (id !== "bomb" || players.length >= 2) && (id !== "odd" || players.length >= 3) && (id !== "split" || players.length >= 3);
+    const ok = (id) => (id !== "hex" || R.teamCount === 2) && (id !== "bomb" || players.length >= 2) && (id !== "odd" || players.length >= 3) && (id !== "split" || players.length >= 3) && (id !== "about" || players.length >= 3);
     const pick = (R.chal.pick || []).filter((k) => chalKeys().includes(k));
     const skipped = pick.filter((k) => k.startsWith("g:") && !ok(k.slice(2))).map((k) => OGAMES.find((x) => x.id === k.slice(2)).name);
     let items = pick.filter((k) => !k.startsWith("g:") || ok(k.slice(2))).map((k) => (k.startsWith("m:") ? { type: "mini", id: k.slice(2) } : { type: "game", id: k.slice(2) }));
@@ -609,6 +611,7 @@
     if (!R.series && unnamedSides().length) return back(NEED_NAMES);
     if (id === "bomb" && players.length < 2) return back("القنبلة تبي لاعبين على الأقل");
     if (id === "odd" && players.length < 3) return back("مين الدخيل يبي 3 لاعبين على الأقل");
+    if (id === "about" && players.length < 3) return back("عنّي يبي 3 لاعبين على الأقل");
     if (id === "split" && players.length < 3) return back("تقاسم ولا تخون يبي 3 لاعبين على الأقل");
     if (id === "survive" && new Set(players.map((p) => R.players[p].team)).size < 2) return back("البقاء يبي لاعبين من طرفين على الأقل");
     clearTimers();
@@ -1005,7 +1008,7 @@
     const group = (label, keys, hint) => h("div", { class: "field" }, h("label", {}, label), hint ? h("span", { class: "cd-hint" }, hint) : null, h("div", { class: "chips" }, keys.map((k) => chip(k[0], k[1]))));
     const catKeys = ["board", "ten", "hex", "bomb", "ladder", "survive", "pyramid", "map"].map((id) => ["g:" + id, id === "hex" ? "فريقين بس" : ""]);
     const miniKeys = window.MINI.LIST.map((m) => ["m:" + m.id]);
-    const NOCAT = ["g:move", "g:fib", "g:rank", "g:case", "g:story", "g:odd", "g:split"];
+    const NOCAT = ["g:move", "g:fib", "g:rank", "g:case", "g:about", "g:story", "g:odd", "g:split"];
     const usesCats = pick.some((k) => k.startsWith("g:") && !NOCAT.includes(k));
     const noCats = usesCats && !(V.cats || []).length;
     const dice = () => {
@@ -1729,6 +1732,129 @@
             o.votes.length ? h("span", { style: "display:block" }, "صوّت له: " + o.votes.join("، ")) : null)))),
         h("p", { class: "muted", style: "margin:0" }, "عرفت الصح: +100 · كل واحد انخدع بكذبتك: +50"),
         isOwner() ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "fbnext" }) }, last ? "شوف النتيجة" : "السؤال الجاي") : h("p", { class: "muted" }, "المضيف يبدأ الجولة الجاية.")));
+    }
+    b.append(wrap, ownerBar());
+  };
+
+  /* ---------- عنّي: 3 جمل عنك، وحدة كذب (أو كلها صح) ---------- */
+  const ABOUT_WRITE = 150000, ABOUT_GUESS = 45000, ABOUT_MAX = 8;
+  MAKERS.about = function () {
+    const g = { id: "about", stage: "intro", round: 0, total: 0, lines: null, wrote: [], guessed: [], reveal: null, endsAt: null, turnTeam: null, cand: null };
+    R.game = g;
+    let cards = {}, queue = [], cur = null, guesses = {};
+    function toGuess() {
+      if (g.stage !== "write") return; clearTimers();
+      queue = shuffle(Object.keys(cards)).slice(0, ABOUT_MAX);
+      g.total = queue.length; g.round = 0;
+      if (!queue.length) return finish();
+      next();
+    }
+    function next() {
+      clearTimers();
+      cur = queue.shift(); guesses = {};
+      g.round++; g.lines = cards[cur].lines.slice(); g.guessed = []; g.reveal = null;
+      g.cand = roomPlayers().filter((p) => cards[p]);           // اللي كتبوا: منهم صاحب الجمل
+      g.stage = "guess"; g.endsAt = Date.now() + ABOUT_GUESS; later(ABOUT_GUESS, reveal); broadcast();
+    }
+    const guessers = () => roomPlayers().filter((p) => p !== cur);
+    function reveal() {
+      if (g.stage !== "guess") return; clearTimers();
+      const lie = cards[cur].lie, at = teamOf(cur), rows = [];
+      let fooled = 0;
+      guessers().forEach((p) => {
+        const t = teamOf(p), x = guesses[p], other = t !== at;
+        if (!x) { if (other) fooled++; return; }
+        const lieOk = x.lie === lie, whoOk = x.who === cur;
+        let pts = (lieOk ? (lie < 0 ? 150 : 100) : 0) + (whoOk ? 50 : 0);
+        if (lieOk && whoOk) pts *= 2;
+        if (!lieOk && other) fooled++;
+        if (pts && other) addScore(t, pts);
+        rows.push({ n: pname(p), lie: x.lie, who: pname(x.who), lieOk, whoOk, pts: other ? pts : 0 });
+      });
+      const ap = fooled * 50;
+      if (ap && inGame(at)) addScore(at, ap);
+      g.reveal = { author: pname(cur), lie, rows, ap };
+      g.stage = "reveal"; g.endsAt = null; broadcast();
+    }
+    return {
+      act(p, a) {
+        const owner = p === R.owner, t = teamOf(p);
+        if (a.k === "abnext" && owner) {
+          if (g.stage === "intro") { g.stage = "write"; g.endsAt = Date.now() + ABOUT_WRITE; later(ABOUT_WRITE, toGuess); broadcast(); }
+          else if (g.stage === "reveal") { if (!queue.length) finish(); else next(); }
+        } else if (a.k === "abwrite" && g.stage === "write" && inGame(t) && Array.isArray(a.lines)) {
+          const lines = a.lines.slice(0, 3).map((x) => String(x || "").trim().slice(0, 90));
+          const lie = [-1, 0, 1, 2].includes(a.lie) ? a.lie : null;
+          if (lines.some((x) => !x) || lie === null) return;
+          cards[p] = { lines, lie }; if (!g.wrote.includes(p)) g.wrote.push(p);
+          if (roomPlayers().every((x) => cards[x])) toGuess(); else broadcast();
+        } else if (a.k === "abguess" && g.stage === "guess" && p !== cur && inGame(t) && !guesses[p]) {
+          const lie = [-1, 0, 1, 2].includes(a.lie) ? a.lie : null;
+          if (lie === null || !g.cand.includes(a.who) || a.who === p) return;
+          guesses[p] = { lie, who: a.who }; g.guessed.push(p);
+          if (guessers().every((x) => guesses[x])) reveal(); else broadcast();
+        } else if (a.k === "abskip" && owner) { if (g.stage === "write") toGuess(); else if (g.stage === "guess") reveal(); }
+      }
+    };
+  };
+  // اللي كتبته أنا (يبقى عندي بس)، ومسودة الكتابة وتخميني
+  let abDraft = { code: null, lines: ["", "", ""], lie: null, sent: null }, abPick = { r: null, lie: null, who: null, sent: false };
+  const abMine = () => abDraft.code === V.code && abDraft.sent;
+  const abIsMine = (g) => abMine() && g.lines && g.lines.every((l, i) => l === abDraft.sent.lines[i]);
+  const lieLabel = (lie) => (lie < 0 ? "ما فيه كذبة، كلها صح 😏" : "الجملة " + (lie + 1));
+  VIEWS.about = function (b, g) {
+    const wrap = h("div", { class: "rg-wrap" }), amIn = inGame(myTeam());
+    if (g.stage === "intro") {
+      if (abDraft.code !== V.code) abDraft = { code: V.code, lines: ["", "", ""], lie: null, sent: null };
+      wrap.append(introPanel(ABOUT_DEF, ["كل واحد يكتب بالسر 3 جمل عن نفسه: ثنتين صح ووحدة كذب. ولو تبي تخدعهم: خلها كلها صح.", "تطلع جمل كل واحد بدون اسمه. خمّنوا مين صاحبها، ووش الكذبة فيها.", "عرفت الكذبة: +100 (ولو كانت كلها صح وعرفت: +150). عرفت صاحبها: +50. الثنتين صح: النقاط ×2.", "وصاحب الجمل ياخذ +50 عن كل واحد ما عرف كذبته."], "ابدأ الكتابة", "abnext"));
+    } else if (g.stage === "write") {
+      if (abDraft.code !== V.code) abDraft = { code: V.code, lines: ["", "", ""], lie: null, sent: null };
+      const panel = h("div", { class: "panel" }, timerLine("اكتب جملك بالسر", g.left));
+      if (amIn) {
+        const lieBtn = (v, txt) => h("button", { class: "ab-lie", type: "button", "aria-pressed": abDraft.lie === v ? "true" : "false", onclick: () => { abDraft.lie = v; render(); } }, txt);
+        abDraft.lines.forEach((v, i) => {
+          const inp = h("input", { class: "input", id: "ab-in-" + i, value: v, maxlength: "90", autocomplete: "off", placeholder: ["مثلاً: عمري ما ركبت طيارة", "مثلاً: أكلت ضب مرة", "مثلاً: أعرف أطبخ كبسة"][i], "aria-label": "الجملة " + (i + 1), oninput: (e) => { abDraft.lines[i] = e.target.value; } });
+          panel.append(h("div", { class: "ab-row" }, h("span", { class: "ab-n num" }, i + 1), inp, lieBtn(i, "🤥 كذبة")));
+        });
+        panel.append(h("div", { class: "q-row" }, lieBtn(-1, "😏 كلها صح (مفاجأة)")));
+        const ready = abDraft.lines.every((x) => x.trim()) && abDraft.lie !== null;
+        panel.append(h("button", { class: "btn btn-gold", type: "button", onclick: () => {
+          const lines = abDraft.lines.map((x) => x.trim());
+          if (!lines.every(Boolean)) return toast("اكتب الثلاث جمل");
+          if (abDraft.lie === null) return toast("حدد وش الكذبة، أو اختر «كلها صح»");
+          abDraft.sent = { lines, lie: abDraft.lie }; send({ k: "abwrite", lines, lie: abDraft.lie }); render();
+        } }, g.wrote.includes(pid) ? "عدّل جملي" : "أرسل جملي"));
+        if (g.wrote.includes(pid)) panel.append(h("p", { class: "feed ok" }, "وصلت جملك 🤫 تقدر تعدلها لين يخلص الوقت."));
+        else if (!ready) panel.append(h("p", { class: "muted", style: "margin:0" }, "اكتب الثلاث، وعلّم الكذبة."));
+      } else panel.append(h("p", { class: "muted" }, "تتفرج على هالجولة."));
+      panel.append(h("p", { class: "muted", style: "margin:0" }, "كتبوا: " + g.wrote.length + " من " + V.order.filter((p) => V.players[p].on && inGame(V.players[p].team)).length), nameChips(g.wrote));
+      wrap.append(panel);
+      if (isOwner()) wrap.append(h("button", { class: "btn btn-soft btn-sm", type: "button", style: "justify-self:start", onclick: () => send({ k: "abskip" }) }, "كفاية، نبدأ التخمين"));
+    } else if (g.stage === "guess") {
+      const rk = V.code + g.round;
+      if (abPick.r !== rk) abPick = { r: rk, lie: null, who: null, sent: false };
+      const mineCard = abIsMine(g), done = g.guessed.includes(pid) || abPick.sent;
+      const panel = h("div", { class: "panel" }, timerLine("جمل " + g.round + " من " + g.total + " · مين صاحبها؟ ووش الكذبة؟", g.left));
+      const pickable = amIn && !mineCard && !done;
+      panel.append(h("div", { class: "rg-opts" }, g.lines.map((l, i) => h("button", { class: "rg-opt", type: "button", "aria-pressed": abPick.lie === i ? "true" : "false", disabled: !pickable || null, onclick: () => { abPick.lie = i; render(); } }, h("span", { class: "ab-n num" }, i + 1), l, abPick.lie === i ? h("span", { class: "who" }, "🤥 الكذبة") : null)),
+        h("button", { class: "rg-opt", type: "button", "aria-pressed": abPick.lie === -1 ? "true" : "false", disabled: !pickable || null, onclick: () => { abPick.lie = -1; render(); } }, "😏 ما فيه كذبة، كلها صح")));
+      if (mineCard) panel.append(h("p", { class: "feed ok" }, "هذي جملك 🤫 لا تفضح نفسك."));
+      else if (pickable) {
+        panel.append(h("p", { style: "margin:0;font-weight:700" }, "مين كاتبها؟"),
+          h("div", { class: "rg-done ab-who" }, g.cand.filter((p) => p !== pid).map((p) => h("button", { type: "button", "aria-pressed": abPick.who === p ? "true" : "false", onclick: () => { abPick.who = p; render(); } }, (V.players[p] || {}).name || ""))),
+          h("button", { class: "btn btn-gold", type: "button", disabled: abPick.lie === null || !abPick.who || null, onclick: () => { abPick.sent = true; send({ k: "abguess", lie: abPick.lie, who: abPick.who }); render(); } }, "ثبّت تخميني"));
+      } else panel.append(h("p", { class: "muted", style: "margin:0" }, done ? "وصل تخمينك. استنوا الباقين." : "تتفرج على هالجولة."));
+      panel.append(h("p", { class: "muted", style: "margin:0" }, "خمّنوا: " + g.guessed.length), nameChips(g.guessed));
+      wrap.append(panel);
+      if (isOwner()) wrap.append(h("button", { class: "btn btn-soft btn-sm", type: "button", style: "justify-self:start", onclick: () => send({ k: "abskip" }) }, "اكشف الحين"));
+    } else if (g.stage === "reveal") {
+      const r = g.reveal, last = g.round >= g.total;
+      wrap.append(h("div", { class: "panel" }, h("p", { class: "rg-head" }, "جمل " + g.round + " من " + g.total + " · الحقيقة"),
+        h("p", { class: "rg-q" }, "هذي جمل " + r.author + (r.lie < 0 ? "، وكلها صح! 😏" : "")),
+        h("div", { class: "rg-opts" }, g.lines.map((l, i) => h("div", { class: "rg-opt" + (i === r.lie ? " ab-liar" : " truth") }, h("span", {}, (i === r.lie ? "🤥 " : "✓ ") + l), h("span", { class: "who" }, i === r.lie ? "كذب" : "صح")))),
+        r.rows.length ? h("div", { class: "rg-done" }, r.rows.map((x) => h("span", { class: x.lieOk && x.whoOk ? "ok" : "" }, x.n + ": " + (x.lieOk ? "✓" : "✗") + " الكذبة، " + (x.whoOk ? "✓" : "✗") + " " + x.who + (x.pts ? " · +" + x.pts : "")))) : null,
+        r.ap ? h("p", { class: "feed ok", style: "margin:0" }, r.author + " خدع " + (r.ap / 50) + " ياخذ +" + r.ap) : null,
+        isOwner() ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "abnext" }) }, last ? "شوف النتيجة" : "الجمل الجاية") : h("p", { class: "muted" }, "المضيف يكمل.")));
     }
     b.append(wrap, ownerBar());
   };

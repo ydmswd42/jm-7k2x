@@ -1193,6 +1193,14 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
 .tts-btn:hover { transform: translateY(-2px); }
 .q-line { display: flex; gap: 10px; align-items: flex-start; }
 .q-line .q-text { flex: 1; }
+.ab-row { display: flex; align-items: center; gap: 8px; }
+.ab-row .input { flex: 1; min-width: 0; }
+.ab-n { display: inline-grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 50%; background: var(--bg-2); font-weight: 800; font-size: .9rem; }
+.ab-lie, .ab-who button { min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--bg-2); color: var(--text); font-weight: 700; white-space: nowrap; }
+.ab-lie[aria-pressed="true"], .ab-who button[aria-pressed="true"] { background: var(--coral); border-color: var(--coral); color: #fff; }
+.ab-who button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: var(--gold-ink); }
+.ab-who button { font-size: .95rem; }
+.rg-opt.ab-liar { border-color: var(--coral); background: color-mix(in srgb, var(--coral) 14%, var(--surface)); }
 </style>
 </head>
 <body>
