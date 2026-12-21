@@ -314,6 +314,68 @@
   document.addEventListener("click", (e) => { if (!e.target.closest(".adjust") && !e.target.closest("button.chip-score")) document.querySelectorAll(".adjust").forEach((a) => a.remove()); });
 
 
+  /* ---------- 🔊 المذيع ----------
+     يقرأ الأسئلة بصوت الجهاز (speechSynthesis) بالعربي. مطفي من الأساس، والإعداد لكل جهاز لحاله.
+     لو مشغّل: يقرأ كل سؤال أول ما يطلع. ولو مطفي: زر «🔊» جنب السؤال يقرأه مرة. بدون صوت عربي ما يطلع شي. */
+  const TTS = (() => {
+    const ss = window.speechSynthesis;
+    let voice = null, on = !!store.get("tts", false), lastKey = null;
+    const pickVoice = () => {
+      if (!ss) return;
+      const vs = ss.getVoices().filter((v) => /^ar/i.test(v.lang));
+      voice = vs.find((v) => /SA/i.test(v.lang)) || vs.find((v) => /AE|KW|QA|BH|OM/i.test(v.lang)) || vs[0] || null;
+      document.documentElement.classList.toggle("has-tts", !!voice);
+      renderBtn();
+    };
+    const clean = (t) => String(t || "").replace(/[«»"_]/g, " ").replace(/\s+/g, " ").trim();
+    function speak(text) {
+      if (!ss || !voice || !text) return;
+      ss.cancel();
+      const u = new SpeechSynthesisUtterance(clean(text));
+      u.voice = voice; u.lang = voice.lang; u.rate = 0.95;
+      ss.speak(u);
+    }
+    // سؤال جديد: يقرأه لو المذيع شغّال (مرة وحدة لكل سؤال)
+    function auto(key, text) { if (on && key !== lastKey) { lastKey = key; speak(text); } }
+    function btn(textFn) {
+      if (!voice) return null;
+      return h("button", { class: "tts-btn", type: "button", "aria-label": "اقرأ السؤال بصوت", title: "اقرأ السؤال", onclick: (e) => { e.stopPropagation(); speak(textFn()); } }, "🔊");
+    }
+    function renderBtn() {
+      const b = document.getElementById("ttsBtn"); if (!b) return;
+      b.hidden = !voice;
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.setAttribute("aria-label", on ? "المذيع شغّال: يقرأ كل سؤال" : "المذيع مطفي");
+      b.title = on ? "المذيع شغّال" : "شغّل المذيع";
+    }
+    function toggle() { on = !on; store.set("tts", on); renderBtn(); if (on) speak("المذيع شغّال"); else if (ss) ss.cancel(); toast(on ? "🗣️ المذيع بيقرأ كل سؤال" : "المذيع انطفى"); }
+    if (ss) { pickVoice(); ss.addEventListener ? ss.addEventListener("voiceschanged", pickVoice) : (ss.onvoiceschanged = pickVoice); }
+    const b = document.getElementById("ttsBtn"); if (b) b.onclick = toggle;
+    renderBtn();
+    return { speak, auto, btn, get on() { return on; }, get ok() { return !!voice; } };
+  })();
+  // نص السؤال مع الخيارات، للقراءة
+  const ttsText = (q, opts) => q + (opts && opts.length ? ". الخيارات: " + opts.join("، ") : "");
+  // أي سؤال يطلع على الشاشة (ولا له زر قراءة) ناخذه هنا: زر 🔊 + قراءة تلقائية لو المذيع شغّال
+  (() => {
+    const SEL = ".q-text:not([data-notts]), .st-q .rg-q";
+    let t = null;
+    const scan = () => {
+      t = null;
+      if (!TTS.ok) return;
+      document.querySelectorAll(SEL).forEach((el) => {
+        if (el.querySelector(".tts-btn") || el.closest(".odd-secret, .q-line, #online")) return;
+        const q = el.textContent.trim(); if (!q) return;
+        const box = el.parentElement && el.parentElement.querySelector(".opts");
+        const opts = box ? [...box.querySelectorAll(".opt")].map((b) => b.textContent.trim()) : [];
+        const say = () => ttsText(q, opts);
+        el.append(" ", TTS.btn(say));
+        TTS.auto("el|" + q, say());
+      });
+    };
+    new MutationObserver(() => { if (!t) t = setTimeout(scan, 0); }).observe(document.body, { childList: true, subtree: true });
+  })();
+
   /* ---------- سوق الكوين ----------
      🪙 كوين غير النقاط: فايز كل لعبة الوحيد ياخذ كوين (وزيادة بالتاج والسلسلة). النقاط للترتيب بس.
      أنواع الأغراض (kind):
@@ -763,6 +825,7 @@
           h("button", { class: "btn btn-ghost", type: "button", onclick: exitGame }, "الرئيسية"))));
     }, { dismiss: true });
     if (!tie) { sfx.win(); confetti(); }
+    if (TTS.on) TTS.speak(tie ? "تعادل!" : "الفايز: " + rows[0].name);
   }
 
   /* question modal shared by board / hex */
@@ -797,12 +860,13 @@
       actions.append(reveal);
       card.append(closeX(),
         h("div", { class: "q-head", style: "padding-inline-end:52px" }, h("span", {}, o.head), o.pts ? h("span", { class: "pts num" }, o.pts) : null),
-        qText,
+        h("div", { class: "q-line" }, qText, TTS.btn(() => o.q)),
         questionFx(null, { a: o.a }, qText),
         h("div", { class: "q-row split" }, timer.el, lifeRow),
         h("div", { style: "margin-top:18px" }, ansBox),
         actions);
       timer.start();
+      TTS.auto("qm|" + o.q, o.q);
     }, { dismiss: true });
   }
 
@@ -1053,6 +1117,9 @@
       if (!box.isConnected) return;
       const qEl = box.parentElement && [...box.parentElement.querySelectorAll(".q-text")].pop();
       const extra = questionFx(box, mc, qEl); if (extra) box.after(extra);
+      const say = () => ttsText(mc.q || (qEl && qEl.textContent) || "", mc.opts);
+      if (qEl && !qEl.querySelector(".tts-btn")) { const tb = TTS.btn(say); if (tb) qEl.append(" ", tb); }
+      TTS.auto("mc|" + (mc.q || (qEl && qEl.textContent)) + "|" + mc.opts.join("|"), say());
     }, 0);
     return box;
   }
@@ -1173,7 +1240,7 @@
       const panel = h("div", { class: "ladder-q" });
       panel.append(h("div", { class: "turn-bar" }, turnPill(st.team), h("span", { class: "muted", style: "font-weight:600" }, "غير محفوظ: ", h("b", { class: "num", style: "color:var(--gold)" }, unbanked()))));
       if (st.phase === "idle") {
-        panel.append(h("p", { class: "q-text", style: "font-size:1.6rem" }, "الدرجة الجاية بـ" + STEPS[st.step] + " نقطة"),
+        panel.append(h("p", { class: "q-text", "data-notts": "", style: "font-size:1.6rem" }, "الدرجة الجاية بـ" + STEPS[st.step] + " نقطة"),
           h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: draw }, "اسحب سؤال"));
       } else if (st.phase === "q" || st.phase === "ans") {
         panel.append(h("div", { class: "q-head" }, h("span", {}, catName(st.q.cat)), h("span", { class: "pts num" }, STEPS[st.step])), h("p", { class: "q-text" }, st.q.q));
@@ -2339,5 +2406,5 @@
   renderSound(); heroHex(); renderTeams(); renderCats(); renderGames(); renderScreens(); renderScores();
 
   /* shared with online.js */
-  window.J = { SHOP, ITEM, shopPrice, announce, h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, renderMinis, MIX_PLAN, MIX_PTS, mixLvl, mixTrack, storyDeal, storyBuild, storyGrade, storyPts, storyText, storyQ, storyReview, STORY_READ, MAP, ODD_TWIST, oddDeal, oddHint, oddGrade, oddCards, oddVerdict, SPLIT_ADD, SPLIT_BET, SPLIT_FIN, SPLIT_Q, SPLIT_TALK, SPLIT_FTALK, splitBase, splitGrade, splitFinal, splitPair, splitRep, splitGrudge, splitPotEl, splitVs, splitChoice, splitBetOpts, splitBets, splitBetRes, splitCards, splitAt, splitVerdict, splitFx, splitBoard, plusTxt, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
+  window.J = { TTS, ttsText, SHOP, ITEM, shopPrice, announce, h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, renderMinis, MIX_PLAN, MIX_PTS, mixLvl, mixTrack, storyDeal, storyBuild, storyGrade, storyPts, storyText, storyQ, storyReview, STORY_READ, MAP, ODD_TWIST, oddDeal, oddHint, oddGrade, oddCards, oddVerdict, SPLIT_ADD, SPLIT_BET, SPLIT_FIN, SPLIT_Q, SPLIT_TALK, SPLIT_FTALK, splitBase, splitGrade, splitFinal, splitPair, splitRep, splitGrudge, splitPotEl, splitVs, splitChoice, splitBetOpts, splitBets, splitBetRes, splitCards, splitAt, splitVerdict, splitFx, splitBoard, plusTxt, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
 })();

@@ -1185,6 +1185,14 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
 .how-card.coin { background: color-mix(in srgb, var(--brass) 8%, var(--surface)); }
 @media (max-width: 900px) { .how-grid { grid-template-columns: 1fr; } .how-card .btn { align-self: stretch; } }
 @media (max-width: 560px) { .hero-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; } .hero-facts b { font-size: 1.6rem; } }
+/* المذيع */
+.tts-toggle span { font-size: 1.2rem; filter: grayscale(1); opacity: .55; transition: filter .2s, opacity .2s; }
+.tts-toggle[aria-pressed="true"] { background: var(--gold); }
+.tts-toggle[aria-pressed="true"] span { filter: none; opacity: 1; }
+.tts-btn { border: 0; background: var(--raised); border-radius: 999px; min-width: 36px; height: 36px; font-size: 1rem; cursor: pointer; vertical-align: middle; transition: transform .15s; }
+.tts-btn:hover { transform: translateY(-2px); }
+.q-line { display: flex; gap: 10px; align-items: flex-start; }
+.q-line .q-text { flex: 1; }
 </style>
 </head>
 <body>
@@ -1211,6 +1219,7 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
         <button type="button" role="menuitemradio" data-look="bloom"><span class="sw" style="background:linear-gradient(135deg,#fff5f8 50%,#c03a6c 50%)"></span><span>شجرة الزهر<small>وردي وبتلات تطيح</small></span><span class="on" aria-hidden="true">✓</span></button>
         <button type="button" role="menuitemradio" data-look="palm"><span class="sw" style="background:linear-gradient(135deg,#e2f2f6 50%,#0e6b62 50%)"></span><span>النخلة<small>سما وتمر يطيح</small></span><span class="on" aria-hidden="true">✓</span></button>
       </div></div>
+      <button class="icon-btn tts-toggle" id="ttsBtn" type="button" aria-pressed="false" aria-label="المذيع مطفي" hidden><span aria-hidden="true">🗣️</span></button>
       <button class="icon-btn" id="soundBtn" aria-pressed="true" aria-label="الصوت شغّال"></button>
     </div>
   </header>

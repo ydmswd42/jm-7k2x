@@ -1170,12 +1170,13 @@
       if (!tools.half && mf.half && can && c.opts.length > 2) fx.append(h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => send({ k: "tool", id: "half" }) }, "✂️ 50/50 (" + mf.half + ")"));
       if (mf.retry) fx.append(h("span", { class: "tag" }, "⏩ معكم فرصة ثانية"));
     }
+    if (c.phase === "ask" && J.TTS) J.TTS.auto("room|" + qkey, J.ttsText(c.q, c.opts));
     let status;
     if (c.phase === "ask") status = !elig.includes(mt) ? "تتفرج على هالسؤال" : c.locked.includes(mt) ? "غلطتوا، استنوا الباقين" : "أسرع فريق يجاوب صح ياخذ النقاط. لكل فريق محاولة وحدة.";
     else status = c.winner != null ? `${tName(c.winner)} جاوبوا صح${c.by ? " (" + c.by + ")" : ""}` : "محد جاوب صح. الإجابة: " + c.a;
     return h("div", { class: "panel" },
       h("div", { class: "q-head" }, h("span", {}, head || ""), c.phase === "ask" ? h("span", { class: "pts" }, leftEl(af.cut && c.left != null ? Math.max(0, c.left - 5000) : c.left)) : null),
-      qText, opts, fx.children.length ? fx : null,
+      h("div", { class: "q-line" }, qText, J.TTS ? J.TTS.btn(() => J.ttsText(c.q, c.opts)) : null), opts, fx.children.length ? fx : null,
       h("p", { class: "feed" + (c.phase === "reveal" ? (c.winner === mt ? " ok" : " bad") : "") }, status));
   }
 
