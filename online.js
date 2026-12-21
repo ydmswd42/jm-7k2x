@@ -521,20 +521,22 @@
   const FIB_DEF = { id: "fib", name: "فخ الإجابة", c: "var(--coral)", roomOnly: true, short: "اكتب كذبة مقنعة، وصوّت على الجواب الصح.", desc: "سؤال جوابه غريب. كل واحد يكتب كذبة مقنعة، وبعدين الكل يصوّت على الصح. تكسب لو عرفت الصح، أو لو انخدع أحد بكذبتك." };
   const RANK_DEF = { id: "rank", name: "الترتيب السري", c: "var(--teal)", roomOnly: true, short: "واحد يرتب حسب معيار سري، والباقين يخمنون.", desc: "واحد يرتب 5 أشياء حسب معيار سري مثل «الأغلى»، والباقين يخمنون المعيار من 4 خيارات." };
   const CASE_DEF = { id: "case", name: "قضية جَمعة", c: "var(--sky)", roomOnly: true, short: "قصة غامضة وأدلة. مين المذنب؟", desc: "4 مشتبهين وأدلة تنكشف على 3 مراحل. تتهم مرة وحدة، وكل ما بدّرت وصدقت زادت نقاطك." };
-  const ROOM_GAMES = [FIB_DEF, RANK_DEF, CASE_DEF];
+  const ABOUT_DEF = { id: "about", name: "عنّي", c: "var(--gold)", roomOnly: true, short: "3 جمل عنك، وحدة كذب. مين كاتبها؟", desc: "كل واحد يكتب 3 جمل عن نفسه، وحدة منها كذب. تطلع بدون اسم: خمّنوا صاحبها ووش الكذبة." };
+  const ROOM_GAMES = [FIB_DEF, RANK_DEF, CASE_DEF, ABOUT_DEF];
   MOVE_DEF.roomOnly = true; MOVE_DEF.short = "أوامر حركية: أول واحد يسويها ياخذ النقطة.";
   MOVE_DEF.desc = "يطلع أمر مثل «أول واحد يوقف». سووه، والمضيف يحكم مين الأول.";
   const ROOM_ART = {
     move: MOVE_ART,
     fib: () => `<svg viewBox="0 0 320 150" aria-hidden="true"><rect x="70" y="30" width="110" height="56" rx="14" class="f-raised"/><rect x="140" y="64" width="110" height="56" rx="14" class="f-gold"/><path d="M180 86 l-14 18 4 -18z" class="f-raised"/><text x="125" y="66" text-anchor="middle" font-size="26" class="f-muted svg-t">؟</text><text x="195" y="100" text-anchor="middle" font-size="22" class="svg-t" style="fill:var(--gold-ink)">صح</text></svg>`,
     rank: () => `<svg viewBox="0 0 320 150" aria-hidden="true">${[0, 1, 2, 3].map((i) => `<rect x="${90 + i * 8}" y="${22 + i * 28}" width="${150 - i * 16}" height="20" rx="8" class="${i === 0 ? "f-gold" : "f-raised"}"/><text x="${80}" y="${37 + i * 28}" text-anchor="middle" font-size="15" class="f-muted svg-t">${i + 1}</text>`).join("")}<text x="262" y="66" font-size="40" text-anchor="middle" class="f-gold svg-t">؟</text></svg>`,
+    about: () => `<svg viewBox="0 0 320 150" aria-hidden="true">${[0, 1, 2].map((i) => `<rect x="70" y="${24 + i * 36}" width="170" height="24" rx="10" class="${i === 1 ? "f-gold" : "f-raised"}"/><text x="56" y="${42 + i * 36}" text-anchor="middle" font-size="16" class="f-muted svg-t">${i + 1}</text>`).join("")}<text x="268" y="92" font-size="40" text-anchor="middle" class="svg-t">🤥</text></svg>`,
     case: () => `<svg viewBox="0 0 320 150" aria-hidden="true"><circle cx="150" cy="68" r="38" fill="none" stroke-width="10" class="s-muted" style="stroke:var(--gold)"/><path d="M178 96 L222 136" stroke-width="14" stroke-linecap="round" class="s-muted" style="stroke:var(--gold)"/><path d="M134 58 q16 -14 32 0" fill="none" stroke-width="5" stroke-linecap="round" class="s-muted"/><circle cx="150" cy="80" r="5" class="f-muted"/></svg>`
   };
   const OGAMES = [...J.GAMES, MOVE_DEF, ...ROOM_GAMES];
   const gameName = (id) => (OGAMES.find((x) => x.id === id) || {}).name || "";
   const SERIES_GAMES = ["board", "ten", "hex", "bomb", "ladder", "survive", "pyramid", "map"];
   // every pickable round of the challenge: "g:<game>" (category games, room games) and "m:<quick challenge>"
-  const chalKeys = () => [...SERIES_GAMES.map((id) => "g:" + id), "g:move", "g:fib", "g:rank", "g:case", "g:story", "g:odd", "g:split", ...window.MINI.LIST.map((x) => "m:" + x.id)];
+  const chalKeys = () => [...SERIES_GAMES.map((id) => "g:" + id), "g:move", "g:fib", "g:rank", "g:case", "g:about", "g:draw", "g:where", "g:story", "g:odd", "g:split", ...window.MINI.LIST.map((x) => "m:" + x.id)];
 
   // الصفحة الرئيسية: بطاقات ألعاب الغرفة، تفتح الغرفة
   (function renderRoomGames() {
@@ -550,7 +552,7 @@
     const players = R.order.filter((p) => R.players[p].on && inGame(R.players[p].team));
     if (R.teamCount < 2) { syncSides(false); return toast("البطولة تحتاج طرفين على الأقل: فريقين، أو فريق ولاعب لحاله"); }
     if (unnamedSides().length) { syncSides(false); return toast(NEED_NAMES); }
-    const ok = (id) => (id !== "hex" || R.teamCount === 2) && (id !== "bomb" || players.length >= 2) && (id !== "odd" || players.length >= 3) && (id !== "split" || players.length >= 3);
+    const ok = (id) => (id !== "hex" || R.teamCount === 2) && (id !== "bomb" || players.length >= 2) && (id !== "odd" || players.length >= 3) && (id !== "split" || players.length >= 3) && (id !== "about" || players.length >= 3) && (id !== "draw" || players.length >= 2);
     const pick = (R.chal.pick || []).filter((k) => chalKeys().includes(k));
     const skipped = pick.filter((k) => k.startsWith("g:") && !ok(k.slice(2))).map((k) => OGAMES.find((x) => x.id === k.slice(2)).name);
     let items = pick.filter((k) => !k.startsWith("g:") || ok(k.slice(2))).map((k) => (k.startsWith("m:") ? { type: "mini", id: k.slice(2) } : { type: "game", id: k.slice(2) }));
@@ -609,6 +611,8 @@
     if (!R.series && unnamedSides().length) return back(NEED_NAMES);
     if (id === "bomb" && players.length < 2) return back("القنبلة تبي لاعبين على الأقل");
     if (id === "odd" && players.length < 3) return back("مين الدخيل يبي 3 لاعبين على الأقل");
+    if (id === "draw" && players.length < 2) return back("ارسم وخمّن يبي لاعبين على الأقل");
+    if (id === "about" && players.length < 3) return back("عنّي يبي 3 لاعبين على الأقل");
     if (id === "split" && players.length < 3) return back("تقاسم ولا تخون يبي 3 لاعبين على الأقل");
     if (id === "survive" && new Set(players.map((p) => R.players[p].team)).size < 2) return back("البقاء يبي لاعبين من طرفين على الأقل");
     clearTimers();
@@ -1005,7 +1009,7 @@
     const group = (label, keys, hint) => h("div", { class: "field" }, h("label", {}, label), hint ? h("span", { class: "cd-hint" }, hint) : null, h("div", { class: "chips" }, keys.map((k) => chip(k[0], k[1]))));
     const catKeys = ["board", "ten", "hex", "bomb", "ladder", "survive", "pyramid", "map"].map((id) => ["g:" + id, id === "hex" ? "فريقين بس" : ""]);
     const miniKeys = window.MINI.LIST.map((m) => ["m:" + m.id]);
-    const NOCAT = ["g:move", "g:fib", "g:rank", "g:case", "g:story", "g:odd", "g:split"];
+    const NOCAT = ["g:move", "g:fib", "g:rank", "g:case", "g:about", "g:draw", "g:where", "g:draw", "g:story", "g:odd", "g:split"];
     const usesCats = pick.some((k) => k.startsWith("g:") && !NOCAT.includes(k));
     const noCats = usesCats && !(V.cats || []).length;
     const dice = () => {
@@ -1170,18 +1174,19 @@
       if (!tools.half && mf.half && can && c.opts.length > 2) fx.append(h("button", { class: "btn btn-soft btn-sm", type: "button", onclick: () => send({ k: "tool", id: "half" }) }, "✂️ 50/50 (" + mf.half + ")"));
       if (mf.retry) fx.append(h("span", { class: "tag" }, "⏩ معكم فرصة ثانية"));
     }
+    if (c.phase === "ask" && J.TTS) J.TTS.auto("room|" + qkey, J.ttsText(c.q, c.opts));
     let status;
     if (c.phase === "ask") status = !elig.includes(mt) ? "تتفرج على هالسؤال" : c.locked.includes(mt) ? "غلطتوا، استنوا الباقين" : "أسرع فريق يجاوب صح ياخذ النقاط. لكل فريق محاولة وحدة.";
     else status = c.winner != null ? `${tName(c.winner)} جاوبوا صح${c.by ? " (" + c.by + ")" : ""}` : "محد جاوب صح. الإجابة: " + c.a;
     return h("div", { class: "panel" },
       h("div", { class: "q-head" }, h("span", {}, head || ""), c.phase === "ask" ? h("span", { class: "pts" }, leftEl(af.cut && c.left != null ? Math.max(0, c.left - 5000) : c.left)) : null),
-      qText, opts, fx.children.length ? fx : null,
+      h("div", { class: "q-line" }, qText, J.TTS ? J.TTS.btn(() => J.ttsText(c.q, c.opts)) : null), opts, fx.children.length ? fx : null,
       h("p", { class: "feed" + (c.phase === "reveal" ? (c.winner === mt ? " ok" : " bad") : "") }, status));
   }
 
   function guessForm(label, ph) {
     const inp = h("input", { class: "input", id: "o-guess", placeholder: ph || "اكتب إجابة", autocomplete: "off", maxlength: "40" });
-    return h("form", { class: "field", onsubmit: (e) => { e.preventDefault(); const v = inp.value.trim(); if (v) { send({ k: "guess", text: v }); inp.value = ""; } inp.focus(); } },
+    return h("form", { class: "field", onsubmit: (e) => { e.preventDefault(); const v = inp.value.trim(); inp.value = ""; if (v) send({ k: "guess", text: v }); const el = document.getElementById("o-guess"); if (el) el.focus(); } },
       h("label", { for: "o-guess" }, label), h("div", { class: "q-row", style: "flex-wrap:nowrap" }, inp, h("button", { class: "btn btn-gold", type: "submit" }, "أرسل")));
   }
 
@@ -1729,6 +1734,301 @@
         h("p", { class: "muted", style: "margin:0" }, "عرفت الصح: +100 · كل واحد انخدع بكذبتك: +50"),
         isOwner() ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "fbnext" }) }, last ? "شوف النتيجة" : "السؤال الجاي") : h("p", { class: "muted" }, "المضيف يبدأ الجولة الجاية.")));
     }
+    b.append(wrap, ownerBar());
+  };
+
+  /* ---------- عنّي: 3 جمل عنك، وحدة كذب (أو كلها صح) ---------- */
+  const ABOUT_WRITE = 150000, ABOUT_GUESS = 45000, ABOUT_MAX = 8;
+  MAKERS.about = function () {
+    const g = { id: "about", stage: "intro", round: 0, total: 0, lines: null, wrote: [], guessed: [], reveal: null, endsAt: null, turnTeam: null, cand: null };
+    R.game = g;
+    let cards = {}, queue = [], cur = null, guesses = {};
+    function toGuess() {
+      if (g.stage !== "write") return; clearTimers();
+      queue = shuffle(Object.keys(cards)).slice(0, ABOUT_MAX);
+      g.total = queue.length; g.round = 0;
+      if (!queue.length) return finish();
+      next();
+    }
+    function next() {
+      clearTimers();
+      cur = queue.shift(); guesses = {};
+      g.round++; g.lines = cards[cur].lines.slice(); g.guessed = []; g.reveal = null;
+      g.cand = roomPlayers().filter((p) => cards[p]);           // اللي كتبوا: منهم صاحب الجمل
+      g.stage = "guess"; g.endsAt = Date.now() + ABOUT_GUESS; later(ABOUT_GUESS, reveal); broadcast();
+    }
+    const guessers = () => roomPlayers().filter((p) => p !== cur);
+    function reveal() {
+      if (g.stage !== "guess") return; clearTimers();
+      const lie = cards[cur].lie, at = teamOf(cur), rows = [];
+      let fooled = 0;
+      guessers().forEach((p) => {
+        const t = teamOf(p), x = guesses[p], other = t !== at;
+        if (!x) { if (other) fooled++; return; }
+        const lieOk = x.lie === lie, whoOk = x.who === cur;
+        let pts = (lieOk ? (lie < 0 ? 150 : 100) : 0) + (whoOk ? 50 : 0);
+        if (lieOk && whoOk) pts *= 2;
+        if (!lieOk && other) fooled++;
+        if (pts && other) addScore(t, pts);
+        rows.push({ n: pname(p), lie: x.lie, who: pname(x.who), lieOk, whoOk, pts: other ? pts : 0 });
+      });
+      const ap = fooled * 50;
+      if (ap && inGame(at)) addScore(at, ap);
+      g.reveal = { author: pname(cur), lie, rows, ap };
+      g.stage = "reveal"; g.endsAt = null; broadcast();
+    }
+    return {
+      act(p, a) {
+        const owner = p === R.owner, t = teamOf(p);
+        if (a.k === "abnext" && owner) {
+          if (g.stage === "intro") { g.stage = "write"; g.endsAt = Date.now() + ABOUT_WRITE; later(ABOUT_WRITE, toGuess); broadcast(); }
+          else if (g.stage === "reveal") { if (!queue.length) finish(); else next(); }
+        } else if (a.k === "abwrite" && g.stage === "write" && inGame(t) && Array.isArray(a.lines)) {
+          const lines = a.lines.slice(0, 3).map((x) => String(x || "").trim().slice(0, 90));
+          const lie = [-1, 0, 1, 2].includes(a.lie) ? a.lie : null;
+          if (lines.some((x) => !x) || lie === null) return;
+          cards[p] = { lines, lie }; if (!g.wrote.includes(p)) g.wrote.push(p);
+          if (roomPlayers().every((x) => cards[x])) toGuess(); else broadcast();
+        } else if (a.k === "abguess" && g.stage === "guess" && p !== cur && inGame(t) && !guesses[p]) {
+          const lie = [-1, 0, 1, 2].includes(a.lie) ? a.lie : null;
+          if (lie === null || !g.cand.includes(a.who) || a.who === p) return;
+          guesses[p] = { lie, who: a.who }; g.guessed.push(p);
+          if (guessers().every((x) => guesses[x])) reveal(); else broadcast();
+        } else if (a.k === "abskip" && owner) { if (g.stage === "write") toGuess(); else if (g.stage === "guess") reveal(); }
+      }
+    };
+  };
+  // اللي كتبته أنا (يبقى عندي بس)، ومسودة الكتابة وتخميني
+  let abDraft = { code: null, lines: ["", "", ""], lie: null, sent: null }, abPick = { r: null, lie: null, who: null, sent: false };
+  const abMine = () => abDraft.code === V.code && abDraft.sent;
+  const abIsMine = (g) => abMine() && g.lines && g.lines.every((l, i) => l === abDraft.sent.lines[i]);
+  const lieLabel = (lie) => (lie < 0 ? "ما فيه كذبة، كلها صح 😏" : "الجملة " + (lie + 1));
+  VIEWS.about = function (b, g) {
+    const wrap = h("div", { class: "rg-wrap" }), amIn = inGame(myTeam());
+    if (g.stage === "intro") {
+      if (abDraft.code !== V.code) abDraft = { code: V.code, lines: ["", "", ""], lie: null, sent: null };
+      wrap.append(introPanel(ABOUT_DEF, ["كل واحد يكتب بالسر 3 جمل عن نفسه: ثنتين صح ووحدة كذب. ولو تبي تخدعهم: خلها كلها صح.", "تطلع جمل كل واحد بدون اسمه. خمّنوا مين صاحبها، ووش الكذبة فيها.", "عرفت الكذبة: +100 (ولو كانت كلها صح وعرفت: +150). عرفت صاحبها: +50. الثنتين صح: النقاط ×2.", "وصاحب الجمل ياخذ +50 عن كل واحد ما عرف كذبته."], "ابدأ الكتابة", "abnext"));
+    } else if (g.stage === "write") {
+      if (abDraft.code !== V.code) abDraft = { code: V.code, lines: ["", "", ""], lie: null, sent: null };
+      const panel = h("div", { class: "panel" }, timerLine("اكتب جملك بالسر", g.left));
+      if (amIn) {
+        const lieBtn = (v, txt) => h("button", { class: "ab-lie", type: "button", "aria-pressed": abDraft.lie === v ? "true" : "false", onclick: () => { abDraft.lie = v; render(); } }, txt);
+        abDraft.lines.forEach((v, i) => {
+          const inp = h("input", { class: "input", id: "ab-in-" + i, value: v, maxlength: "90", autocomplete: "off", placeholder: ["مثلاً: عمري ما ركبت طيارة", "مثلاً: أكلت ضب مرة", "مثلاً: أعرف أطبخ كبسة"][i], "aria-label": "الجملة " + (i + 1), oninput: (e) => { abDraft.lines[i] = e.target.value; } });
+          panel.append(h("div", { class: "ab-row" }, h("span", { class: "ab-n num" }, i + 1), inp, lieBtn(i, "🤥 كذبة")));
+        });
+        panel.append(h("div", { class: "q-row" }, lieBtn(-1, "😏 كلها صح (مفاجأة)")));
+        const ready = abDraft.lines.every((x) => x.trim()) && abDraft.lie !== null;
+        panel.append(h("button", { class: "btn btn-gold", type: "button", onclick: () => {
+          const lines = abDraft.lines.map((x) => x.trim());
+          if (!lines.every(Boolean)) return toast("اكتب الثلاث جمل");
+          if (abDraft.lie === null) return toast("حدد وش الكذبة، أو اختر «كلها صح»");
+          abDraft.sent = { lines, lie: abDraft.lie }; send({ k: "abwrite", lines, lie: abDraft.lie }); render();
+        } }, g.wrote.includes(pid) ? "عدّل جملي" : "أرسل جملي"));
+        if (g.wrote.includes(pid)) panel.append(h("p", { class: "feed ok" }, "وصلت جملك 🤫 تقدر تعدلها لين يخلص الوقت."));
+        else if (!ready) panel.append(h("p", { class: "muted", style: "margin:0" }, "اكتب الثلاث، وعلّم الكذبة."));
+      } else panel.append(h("p", { class: "muted" }, "تتفرج على هالجولة."));
+      panel.append(h("p", { class: "muted", style: "margin:0" }, "كتبوا: " + g.wrote.length + " من " + V.order.filter((p) => V.players[p].on && inGame(V.players[p].team)).length), nameChips(g.wrote));
+      wrap.append(panel);
+      if (isOwner()) wrap.append(h("button", { class: "btn btn-soft btn-sm", type: "button", style: "justify-self:start", onclick: () => send({ k: "abskip" }) }, "كفاية، نبدأ التخمين"));
+    } else if (g.stage === "guess") {
+      const rk = V.code + g.round;
+      if (abPick.r !== rk) abPick = { r: rk, lie: null, who: null, sent: false };
+      const mineCard = abIsMine(g), done = g.guessed.includes(pid) || abPick.sent;
+      const panel = h("div", { class: "panel" }, timerLine("جمل " + g.round + " من " + g.total + " · مين صاحبها؟ ووش الكذبة؟", g.left));
+      const pickable = amIn && !mineCard && !done;
+      panel.append(h("div", { class: "rg-opts" }, g.lines.map((l, i) => h("button", { class: "rg-opt", type: "button", "aria-pressed": abPick.lie === i ? "true" : "false", disabled: !pickable || null, onclick: () => { abPick.lie = i; render(); } }, h("span", { class: "ab-n num" }, i + 1), l, abPick.lie === i ? h("span", { class: "who" }, "🤥 الكذبة") : null)),
+        h("button", { class: "rg-opt", type: "button", "aria-pressed": abPick.lie === -1 ? "true" : "false", disabled: !pickable || null, onclick: () => { abPick.lie = -1; render(); } }, "😏 ما فيه كذبة، كلها صح")));
+      if (mineCard) panel.append(h("p", { class: "feed ok" }, "هذي جملك 🤫 لا تفضح نفسك."));
+      else if (pickable) {
+        panel.append(h("p", { style: "margin:0;font-weight:700" }, "مين كاتبها؟"),
+          h("div", { class: "rg-done ab-who" }, g.cand.filter((p) => p !== pid).map((p) => h("button", { type: "button", "aria-pressed": abPick.who === p ? "true" : "false", onclick: () => { abPick.who = p; render(); } }, (V.players[p] || {}).name || ""))),
+          h("button", { class: "btn btn-gold", type: "button", disabled: abPick.lie === null || !abPick.who || null, onclick: () => { abPick.sent = true; send({ k: "abguess", lie: abPick.lie, who: abPick.who }); render(); } }, "ثبّت تخميني"));
+      } else panel.append(h("p", { class: "muted", style: "margin:0" }, done ? "وصل تخمينك. استنوا الباقين." : "تتفرج على هالجولة."));
+      panel.append(h("p", { class: "muted", style: "margin:0" }, "خمّنوا: " + g.guessed.length), nameChips(g.guessed));
+      wrap.append(panel);
+      if (isOwner()) wrap.append(h("button", { class: "btn btn-soft btn-sm", type: "button", style: "justify-self:start", onclick: () => send({ k: "abskip" }) }, "اكشف الحين"));
+    } else if (g.stage === "reveal") {
+      const r = g.reveal, last = g.round >= g.total;
+      wrap.append(h("div", { class: "panel" }, h("p", { class: "rg-head" }, "جمل " + g.round + " من " + g.total + " · الحقيقة"),
+        h("p", { class: "rg-q" }, "هذي جمل " + r.author + (r.lie < 0 ? "، وكلها صح! 😏" : "")),
+        h("div", { class: "rg-opts" }, g.lines.map((l, i) => h("div", { class: "rg-opt" + (i === r.lie ? " ab-liar" : " truth") }, h("span", {}, (i === r.lie ? "🤥 " : "✓ ") + l), h("span", { class: "who" }, i === r.lie ? "كذب" : "صح")))),
+        r.rows.length ? h("div", { class: "rg-done" }, r.rows.map((x) => h("span", { class: x.lieOk && x.whoOk ? "ok" : "" }, x.n + ": " + (x.lieOk ? "✓" : "✗") + " الكذبة، " + (x.whoOk ? "✓" : "✗") + " " + x.who + (x.pts ? " · +" + x.pts : "")))) : null,
+        r.ap ? h("p", { class: "feed ok", style: "margin:0" }, r.author + " خدع " + (r.ap / 50) + " ياخذ +" + r.ap) : null,
+        isOwner() ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "abnext" }) }, last ? "شوف النتيجة" : "الجمل الجاية") : h("p", { class: "muted" }, "المضيف يكمل.")));
+    }
+    b.append(wrap, ownerBar());
+  };
+
+  /* ---------- ارسم وخمّن (الغرفة): الرسمة تطلع عند الكل على طول، والباقين يكتبون تخمينهم ---------- */
+  const DRAW_ROOM_SECS = 75000;
+  const dwKey = (p) => (pidCode(p) % 40) + 3;
+  const dwEnc = (w, p) => [...w].map((ch) => String.fromCharCode(ch.charCodeAt(0) + dwKey(p))).join("");
+  const dwDec = (s, p) => [...String(s || "")].map((ch) => String.fromCharCode(ch.charCodeAt(0) - dwKey(p))).join("");
+  const dwHint = (w, shown) => [...w].map((ch, i) => (ch === " " ? "  " : shown.includes(i) ? ch : "_")).join(" ");
+  MAKERS.draw = function () {
+    const ps = shuffle(roomPlayers());
+    const total = Math.min(8, ps.length < 4 ? ps.length * 2 : ps.length);
+    const g = { id: "draw", stage: "intro", round: 0, total, drawer: null, wenc: null, hint: "", strokes: [], feed: [], got: [], word: null, swapped: false, endsAt: null, turnTeam: null };
+    R.game = g;
+    let word = null, shown = [];
+    const used = new Set();
+    const guessers = () => roomPlayers().filter((p) => p !== g.drawer);
+    function pickWord() {
+      const lvl = g.round <= Math.ceil(total / 3) ? 1 : g.round <= Math.ceil((2 * total) / 3) ? 2 : 3;
+      const pool = J.drawWords(lvl).filter((x) => !used.has(x.w));
+      const w = (pool.length ? pool : J.drawWords(lvl))[Math.floor(Math.random() * (pool.length || J.drawWords(lvl).length))];
+      used.add(w.w); word = w.w; shown = [];
+      const disp = J.wordShow(word);
+      g.wenc = dwEnc(disp, g.drawer); g.hint = dwHint(disp, shown);
+    }
+    function round() {
+      clearTimers();
+      g.round++; g.drawer = ps[(g.round - 1) % ps.length];
+      if (!R.players[g.drawer] || !R.players[g.drawer].on) { const on = roomPlayers(); if (!on.length) return finish(); g.drawer = on[(g.round - 1) % on.length]; }
+      g.turnTeam = teamOf(g.drawer);
+      g.strokes = []; g.feed = []; g.got = []; g.word = null; g.swapped = false;
+      pickWord();
+      g.stage = "draw"; g.endsAt = Date.now() + DRAW_ROOM_SECS;
+      later(DRAW_ROOM_SECS / 2, () => { if (g.stage !== "draw") return; const disp = J.wordShow(word), idx = [...disp].map((c, i) => i).filter((i) => disp[i] !== " " && !shown.includes(i)); if (idx.length > 2) { shown.push(idx[Math.floor(Math.random() * idx.length)]); g.hint = dwHint(disp, shown); broadcast(); } });
+      later(DRAW_ROOM_SECS, reveal);
+      broadcast();
+    }
+    function reveal() {
+      if (g.stage !== "draw") return; clearTimers();
+      g.word = J.wordShow(word); g.wenc = null; g.stage = "reveal"; g.endsAt = null; broadcast();
+    }
+    return {
+      act(p, a) {
+        const owner = p === R.owner, t = teamOf(p), drawer = p === g.drawer && g.stage === "draw";
+        if (a.k === "dwnext" && owner && (g.stage === "intro" || g.stage === "reveal")) { if (g.round >= g.total) finish(); else round(); }
+        else if (a.k === "dws" && drawer && a.s && Array.isArray(a.s.p)) {
+          const s = { i: String(a.s.i || "").slice(0, 16), c: Math.max(0, Math.min(5, a.s.c | 0)), w: Math.max(0, Math.min(2, a.s.w | 0)), p: a.s.p.slice(0, 800).map((v) => Math.max(0, Math.min(1000, v | 0))) };
+          const k = g.strokes.findIndex((x) => x.i === s.i);
+          if (k >= 0) g.strokes[k] = s; else if (g.strokes.length < 300) g.strokes.push(s);
+          broadcast();
+        } else if (a.k === "dwundo" && drawer) { g.strokes.pop(); broadcast(); }
+        else if (a.k === "dwclr" && drawer) { g.strokes = []; broadcast(); }
+        else if (a.k === "dwnew" && drawer && !g.swapped && !g.strokes.length) { g.swapped = true; pickWord(); broadcast(); }
+        else if (a.k === "dwg" && g.stage === "draw" && p !== g.drawer && inGame(t) && !g.got.includes(p)) {
+          const txt = String(a.text || "").trim().slice(0, 30); if (!txt) return;
+          if (J.wordHit(word, txt)) {
+            const pts = Math.max(100, 300 - g.got.length * 50);
+            g.got.push(p); addScore(t, pts);
+            if (inGame(teamOf(g.drawer))) addScore(teamOf(g.drawer), 50);
+            g.feed.push({ n: pname(p), ok: 1, pts });
+            if (guessers().every((x) => g.got.includes(x))) { g.feed = g.feed.slice(-12); return reveal(); }
+          } else g.feed.push({ n: pname(p), t: J.wordNear(word, txt) ? null : txt, near: J.wordNear(word, txt) ? 1 : 0 });
+          g.feed = g.feed.slice(-12);
+          broadcast();
+        } else if (a.k === "dwskip" && owner && g.stage === "draw") reveal();
+      }
+    };
+  };
+  // لوحة الجولة: نفسها بين التحديثات عشان الخط ما ينقطع
+  let dwB = { rk: null, board: null, me: false }, dwSendT = null;
+  VIEWS.draw = function (b, g) {
+    const wrap = h("div", { class: "rg-wrap" }), amIn = inGame(myTeam());
+    if (g.stage === "intro") {
+      wrap.append(introPanel({ id: "draw", name: "ارسم وخمّن" }, ["كل جولة واحد يرسم كلمة سرية، والرسمة تطلع عند الكل وهو يرسم.", "الباقين يكتبون تخمينهم. أول واحد يعرفها: +300، وبعده أقل (أقل شي 100).", "والرسّام ياخذ +50 عن كل واحد يعرفها. ممنوع الحروف والأرقام!"], "ابدأ أول رسمة", "dwnext"));
+      return b.append(wrap, ownerBar());
+    }
+    const rk = V.code + "|" + g.round, me = g.drawer === pid && g.stage === "draw";
+    if (dwB.rk !== rk || dwB.me !== me) {
+      const send1 = (s) => send({ k: "dws", s: { i: s.i, c: s.c, w: s.w, p: s.p.slice() } });
+      dwB = { rk, me, board: J.SKETCH.board({ canDraw: me, strokes: me ? [] : (g.strokes || []).slice(),
+        onLive: (s, first) => { if (first) return send1(s); if (!dwSendT) dwSendT = setTimeout(() => { dwSendT = null; send1(s); }, 160); },
+        onEnd: (s) => { clearTimeout(dwSendT); dwSendT = null; send1(s); },
+        onUndo: () => send({ k: "dwundo" }), onClear: () => send({ k: "dwclr" }) }) };
+    }
+    const board = dwB.board;
+    if (!me) board.set((g.strokes || []).slice());
+    else if (g.stage !== "draw") board.setCan(false);
+    const head = "الرسمة " + g.round + " من " + g.total + " · يرسم " + ((V.players[g.drawer] || {}).name || "");
+    const side = h("div", { class: "dw-side" });
+    if (g.stage === "draw") {
+      side.append(timerLine(head, g.left));
+      if (me) {
+        side.append(h("div", { class: "dw-word" }, h("small", {}, "ارسم (لا تقولها!):"), dwDec(g.wenc, pid)));
+        if (!g.swapped && !(g.strokes || []).length) side.append(h("button", { class: "btn btn-ghost btn-sm", type: "button", onclick: () => send({ k: "dwnew" }) }, "كلمة ثانية (مرة وحدة)"));
+        side.append(h("p", { class: "muted", style: "margin:0" }, "عرفوها: " + g.got.length + " من " + V.order.filter((p) => p !== g.drawer && V.players[p].on && inGame(V.players[p].team)).length));
+      } else {
+        side.append(h("p", { class: "dw-hint", "aria-label": "تلميح: عدد الحروف" }, g.hint));
+        if (g.got.includes(pid)) side.append(h("p", { class: "feed ok", style: "margin:0" }, "✓ عرفتها! استنى الباقين."));
+        else if (amIn) {
+          const inp = h("input", { class: "input", id: "dw-in", placeholder: "وش هذي؟", autocomplete: "off", maxlength: "30" });
+          side.append(h("form", { class: "field", style: "width:100%", onsubmit: (e) => { e.preventDefault(); const v = inp.value.trim(); inp.value = ""; if (v) send({ k: "dwg", text: v }); const el = document.getElementById("dw-in"); if (el) el.focus(); } },
+            h("label", { for: "dw-in" }, "تخمينك"), h("div", { class: "q-row", style: "flex-wrap:nowrap" }, inp, h("button", { class: "btn btn-gold", type: "submit" }, "أرسل"))));
+        } else side.append(h("p", { class: "muted" }, "تتفرج على هالرسمة."));
+      }
+    } else {
+      side.append(h("p", { class: "rg-head", style: "margin:0" }, head),
+        h("div", { class: "dw-word" }, h("small", {}, "الكلمة كانت:"), g.word || ""),
+        h("p", { class: "muted", style: "margin:0" }, g.got.length ? "عرفوها: " + g.got.map((p) => (V.players[p] || {}).name).join("، ") : "محد عرفها 😅"),
+        isOwner() ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "dwnext" }) }, g.round >= g.total ? "شوف النتيجة" : "الرسمة الجاية") : h("p", { class: "muted", style: "margin:0" }, "المضيف يكمل."));
+    }
+    if (g.feed.length) side.append(h("ul", { class: "dw-feed", "aria-live": "polite" }, g.feed.slice().reverse().map((f) => h("li", { class: f.ok ? "ok" : f.near ? "near" : "" }, f.n + ": " + (f.ok ? "عرفها ✓ +" + f.pts : f.near ? "قريب 🔥" : f.t)))));
+    wrap.append(h("div", { class: "dw-play" }, board.el, side));
+    if (isOwner() && g.stage === "draw") wrap.append(h("button", { class: "btn btn-soft btn-sm", type: "button", style: "justify-self:start", onclick: () => send({ k: "dwskip" }) }, "اكشف الكلمة"));
+    b.append(wrap, ownerBar());
+  };
+
+  /* ---------- وين هذا؟ (الغرفة): الصورة تنكشف عند الكل، وكل فريق له محاولة وحدة ---------- */
+  const WH_STEP = 6000, WH_ROUNDS = 8;
+  MAKERS.where = function () {
+    const g = { id: "where", stage: "intro", round: 0, total: WH_ROUNDS, cur: null, endsAt: null, turnTeam: null };
+    R.game = g;
+    const used = new Set();
+    let ci = -1;
+    function round() {
+      clearTimers();
+      const r = J.whereDeal(used); if (!r) return finish();
+      ci = r.ci; g.round++;
+      g.cur = { img: r.img, opts: r.opts, mode: r.mode, fx: r.fx, fy: r.fy, order: r.order, cr: r.cr, src: r.src, a: null, ci: null, st: 0, locked: [], wrong: [], picks: {}, phase: "ask", winner: null, by: null, ans: r.a };
+      g.stage = "play"; g.endsAt = Date.now() + WH_STEP * 5;
+      for (let s = 1; s <= 4; s++) later(WH_STEP * s, () => { if (g.cur && g.cur.phase === "ask") { g.cur.st = s; broadcast(); } });
+      later(WH_STEP * 5, () => done(null));
+      broadcast();
+    }
+    function done(t) {
+      const c = g.cur; if (!c || c.phase !== "ask") return; clearTimers();
+      c.phase = "reveal"; c.winner = t; c.a = c.ans; c.ci = ci; g.endsAt = null; broadcast();
+    }
+    return {
+      strip(sg) { if (sg.cur && sg.cur.phase === "ask") { delete sg.cur.ans; } },
+      act(p, a) {
+        const owner = p === R.owner, t = teamOf(p), c = g.cur;
+        if (a.k === "whnext" && owner && (g.stage === "intro" || (c && c.phase === "reveal"))) { if (g.round >= g.total) finish(); else round(); }
+        else if (a.k === "whans" && c && c.phase === "ask" && inGame(t) && !c.locked.includes(t) && typeof a.i === "number" && c.opts[a.i] != null) {
+          c.picks[p] = a.i;
+          if (a.i === ci) { const pts = J.WH_PTS[c.st]; addScore(t, pts); c.by = pname(p); c.pts = pts; done(t); }
+          else { c.locked.push(t); if (!c.wrong.includes(a.i)) c.wrong.push(a.i); if (c.locked.length >= R.teamCount) done(null); else broadcast(); }
+        } else if (a.k === "whskip" && owner && c && c.phase === "ask") done(null);
+      }
+    };
+  };
+  VIEWS.where = function (b, g) {
+    const wrap = h("div", { class: "rg-wrap" });
+    if (g.stage === "intro") {
+      wrap.append(introPanel({ id: "where", name: "وين هذا؟" }, ["تطلع صورة مكان مشهور مخفية: مقرّبة، أو مغبّشة، أو مغطاة بمربعات.", "كل 6 ثواني تنكشف أكثر، والنقاط تنزل: 500، 400، 300، 200، 100.", "كل فريق له محاولة وحدة. أول فريق يعرف ياخذ النقاط."], "ابدأ أول صورة", "whnext"));
+      return b.append(wrap, ownerBar());
+    }
+    const c = g.cur, mt = myTeam(), can = c.phase === "ask" && inGame(mt) && !c.locked.includes(mt);
+    const side = h("div", { class: "wh-side" }, timerLine("الصورة " + g.round + " من " + g.total, c.phase === "ask" ? g.left : null), J.whereMeter(c.st));
+    side.append(h("p", { class: "q-text", style: "margin:0" }, "وين هذا المكان؟"));
+    side.append(h("div", { class: "opts" }, c.opts.map((o, i) => {
+      let cls = "opt";
+      if (c.phase === "reveal" && i === c.ci) cls += " correct"; else if (c.wrong.includes(i)) cls += " wrong";
+      if (c.picks[pid] === i) cls += " mine";
+      return h("button", { class: cls, type: "button", disabled: !can || c.wrong.includes(i) || null, onclick: () => send({ k: "whans", i }) }, o);
+    })));
+    if (c.phase === "ask") side.append(h("p", { class: "feed" }, !inGame(mt) ? "تتفرج على هالصورة" : c.locked.includes(mt) ? "غلطتوا، استنوا الباقين" : "لكل فريق محاولة وحدة. بدري = نقاط أكثر."));
+    else {
+      side.append(h("p", { class: "feed" + (c.winner === mt ? " ok" : " bad") }, c.winner != null ? tName(c.winner) + " عرفوها" + (c.by ? " (" + c.by + ")" : "") + " +" + c.pts : "محد عرفها. هذا " + c.a));
+      side.append(isOwner() ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "whnext" }) }, g.round >= g.total ? "شوف النتيجة" : "الصورة الجاية") : h("p", { class: "muted", style: "margin:0" }, "المضيف يكمل."));
+    }
+    wrap.append(h("div", { class: "wh-layout" }, J.wherePic(c, c.st, c.phase !== "ask"), side));
+    if (isOwner() && c.phase === "ask") wrap.append(h("button", { class: "btn btn-soft btn-sm", type: "button", style: "justify-self:start", onclick: () => send({ k: "whskip" }) }, "اكشف الحين"));
     b.append(wrap, ownerBar());
   };
 
