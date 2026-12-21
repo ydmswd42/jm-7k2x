@@ -321,29 +321,18 @@
      لو مشغّل: يقرأ كل سؤال أول ما يطلع. ولو مطفي: زر «🔊» جنب السؤال يقرأه مرة. بدون صوت عربي ما يطلع شي. */
   const TTS = (() => {
     const ss = window.speechSynthesis;
-    let voice = null, on = !!store.get("tts", false), lastKey = null, audio = null;
-    // تسجيلات المذيع (صوت سعودي ثابت): audio/tts/<مفتاح>.mp3 وقائمتها في audio/tts/index.js
-    const clips = new Set(String(window.TTS_CLIPS || "").split(" ").filter(Boolean));
-    const ckey = (t) => { let x = 0x811c9dc5; for (const ch of clean(t)) { x ^= ch.codePointAt(0); x = Math.imul(x, 0x01000193) >>> 0; } return x.toString(36); };
-    const clipFor = (t) => { const k = ckey(t); if (clips.has(k)) return k; const q = String(t || "").split(". الخيارات:")[0]; const k2 = ckey(q); return clips.has(k2) ? k2 : null; };
+    let voice = null, on = !!store.get("tts", false), lastKey = null;
     const pickVoice = () => {
       if (!ss) return;
       const vs = ss.getVoices().filter((v) => /^ar/i.test(v.lang));
       voice = vs.find((v) => /SA/i.test(v.lang)) || vs.find((v) => /AE|KW|QA|BH|OM/i.test(v.lang)) || vs[0] || null;
-      document.documentElement.classList.toggle("has-tts", !!voice || clips.size > 0);
+      document.documentElement.classList.toggle("has-tts", !!voice);
       renderBtn();
     };
     const clean = (t) => String(t || "").replace(/[«»"_]/g, " ").replace(/\s+/g, " ").trim();
-    function stop() { if (audio) { audio.pause(); audio = null; } if (ss) ss.cancel(); }
     function speak(text) {
-      if (!text) return;
-      const k = clipFor(text);
-      if (k) { stop(); audio = new Audio("audio/tts/" + k + ".mp3"); audio.play().catch(() => { audio = null; synth(text); }); return; }
-      synth(text);
-    }
-    function synth(text) {
       if (!ss || !voice || !text) return;
-      stop();
+      ss.cancel();
       const u = new SpeechSynthesisUtterance(clean(text));
       u.voice = voice; u.lang = voice.lang; u.rate = 0.95;
       ss.speak(u);
@@ -351,22 +340,21 @@
     // سؤال جديد: يقرأه لو المذيع شغّال (مرة وحدة لكل سؤال)
     function auto(key, text) { if (on && key !== lastKey) { lastKey = key; speak(text); } }
     function btn(textFn) {
-      if (!voice && !clipFor(textFn())) return null;
+      if (!voice) return null;
       return h("button", { class: "tts-btn", type: "button", "aria-label": "اقرأ السؤال بصوت", title: "اقرأ السؤال", onclick: (e) => { e.stopPropagation(); speak(textFn()); } }, "🔊");
     }
     function renderBtn() {
       const b = document.getElementById("ttsBtn"); if (!b) return;
-      b.hidden = !voice && !clips.size;
+      b.hidden = !voice;
       b.setAttribute("aria-pressed", on ? "true" : "false");
       b.setAttribute("aria-label", on ? "المذيع شغّال: يقرأ كل سؤال" : "المذيع مطفي");
       b.title = on ? "المذيع شغّال" : "شغّل المذيع";
     }
-    function toggle() { on = !on; store.set("tts", on); renderBtn(); if (on) speak("المذيع شغّال"); else stop(); toast(on ? "🗣️ المذيع بيقرأ كل سؤال" : "المذيع انطفى"); }
+    function toggle() { on = !on; store.set("tts", on); renderBtn(); if (on) speak("المذيع شغّال"); else if (ss) ss.cancel(); toast(on ? "🗣️ المذيع بيقرأ كل سؤال" : "المذيع انطفى"); }
     if (ss) { pickVoice(); ss.addEventListener ? ss.addEventListener("voiceschanged", pickVoice) : (ss.onvoiceschanged = pickVoice); }
     const b = document.getElementById("ttsBtn"); if (b) b.onclick = toggle;
     renderBtn();
-    if (!ss) { document.documentElement.classList.toggle("has-tts", clips.size > 0); }
-    return { speak, auto, btn, get on() { return on; }, get ok() { return !!voice || clips.size > 0; } };
+    return { speak, auto, btn, get on() { return on; }, get ok() { return !!voice; } };
   })();
   // نص السؤال مع الخيارات، للقراءة
   const ttsText = (q, opts) => q + (opts && opts.length ? ". الخيارات: " + opts.join("، ") : "");
