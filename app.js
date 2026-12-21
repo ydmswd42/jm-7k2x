@@ -256,6 +256,7 @@
   };
   const hexPts = (cx, cy, s) => [0, 1, 2, 3, 4, 5].map((i) => { const a = Math.PI / 180 * (60 * i - 90); return (cx + s * Math.cos(a)).toFixed(1) + "," + (cy + s * Math.sin(a)).toFixed(1); }).join(" ");
   const ART = {
+    where: () => `<svg viewBox="0 0 320 150" aria-hidden="true"><rect x="70" y="16" width="180" height="118" rx="14" class="f-raised"/><path d="M84 120 l44 -52 30 30 24 -22 54 44z" style="fill:var(--sky)"/><circle cx="210" cy="46" r="12" class="f-gold"/>${[0, 1, 2].map((i) => `<rect x="${70 + i * 60}" y="16" width="60" height="40" class="f-line" opacity="${i === 1 ? 0 : 0.85}"/>`).join("")}</svg>`,
     draw: () => `<svg viewBox="0 0 320 150" aria-hidden="true"><rect x="60" y="18" width="200" height="114" rx="14" class="f-raised"/><path d="M92 104 q22 -58 46 -14 t44 -12 t40 -30" fill="none" stroke-width="7" stroke-linecap="round" style="stroke:var(--coral)"/><circle cx="118" cy="52" r="13" fill="none" stroke-width="6" style="stroke:var(--sky)"/><path d="M226 30 l26 -14 8 12 -26 16z" class="f-gold"/><path d="M226 30 l8 12 -12 4z" class="f-muted"/></svg>`,
     board: () => { let s = ""; const vals = [200, 400, 600]; for (let c = 0; c < 6; c++) { s += `<rect x="${22 + c * 47}" y="18" width="41" height="22" rx="5" class="f-line"/>`; for (let r = 0; r < 3; r++) { const used = (c + r) % 4 === 0; s += `<rect x="${22 + c * 47}" y="${46 + r * 30}" width="41" height="25" rx="5" class="${used ? "f-teal" : "f-raised"}"/>`; if (!used) s += `<text x="${42.5 + c * 47}" y="${64 + r * 30}" text-anchor="middle" class="f-gold svg-t" font-size="13">${vals[r]}</text>`; } } return `<svg viewBox="0 0 320 150" aria-hidden="true">${s}</svg>`; },
     ten: () => { let s = ""; for (let i = 0; i < 10; i++) { const col = i < 5 ? 0 : 1, row = i % 5, x = col ? 30 : 170, y = 14 + row * 25; const on = [0, 1, 3, 5, 6].includes(i); s += `<rect x="${x}" y="${y}" width="120" height="20" rx="5" class="${on ? "f-teal" : "f-raised"}"/><text x="${x + 110}" y="${y + 15}" text-anchor="end" class="${on ? "f-bg" : "f-muted"} svg-t" font-size="13">${i + 1}</text>`; if (on) s += `<rect x="${x + 12}" y="${y + 8}" width="${50 + (i * 13) % 40}" height="5" rx="2" class="f-bg"/>`; } return `<svg viewBox="0 0 320 150" aria-hidden="true">${s}</svg>`; },
@@ -788,6 +789,7 @@
     { id: "odd", name: "مين الدخيل؟", c: "var(--teal)", desc: "كلكم نفس السؤال إلا واحد، وهو نفسه ما يدري. جاوبوا بالسر واكشفوه.", tags: ["3-12 لاعب", "خداع وكشف"], fresh: true, start: startOdd },
     { id: "split", name: "تقاسم ولا تخون؟", c: "var(--gold)", desc: "اثنين يجمعون كنز مع بعض، وبعدين كل واحد يقرر بالسر: يقاسم ولا ياخذه كله؟ والباقين يتوقعون وش بيصير.", tags: ["3-12 لاعب", "ثقة وخيانة"], fresh: true, start: startSplit },
     { id: "mix", name: "الخلطة", c: "var(--gold)", desc: "9 جولات: جولتين أسئلة ثم تحدي، والأسئلة تصعب مع الوقت.", tags: ["2-4 فرق", "أسئلة + تحديات"], fresh: true, start: startMix },
+    { id: "where", name: "وين هذا؟", c: "var(--sky)", desc: "صورة مكان مشهور تنكشف شوي شوي. عرفتوه بدري؟ 500 نقطة. تأخرتوا؟ تنزل لين 100.", tags: ["2-4 فرق", "صور"], fresh: true, start: startWhere },
     { id: "draw", name: "ارسم وخمّن", c: "var(--coral)", desc: "واحد يرسم كلمة سرية في 60 ثانية، وفريقه يخمّن. كل ما عرفوها أسرع زادت النقاط.", tags: ["2-4 فرق", "رسم"], fresh: true, start: startDraw },
     { id: "mini", name: "تحديات سريعة", c: "var(--teal)", desc: "ألعاب مهارة بدون أسئلة: سرعة، ذاكرة، تركيز. الأفضل ياخذ الجولة.", tags: ["2-4 فرق", "مهارة"], fresh: true, start: () => startMini(null) }
   ];
@@ -1406,6 +1408,85 @@
     }
     G.cleanup = () => { if (timer) timer.stop(); };
     newWord(); render();
+  }
+
+  /* ---------- وين هذا؟ بالصور: الصورة تنكشف على 5 مراحل، والنقاط تنزل من 500 لـ100 ---------- */
+  const WH_PTS = [500, 400, 300, 200, 100], WH_MODES = ["zoom", "blur", "tiles"];
+  const WH_ZOOM = [6, 4, 2.6, 1.6, 1], WH_BLUR = [26, 16, 9, 4, 0], WH_TILES = [1, 3, 5, 7, 9];
+  // جولة: صورة + 4 خيارات + طريقة كشف عشوائية
+  function whereDeal(used) {
+    const all = (window.WHERE || []).filter((x) => x.img);
+    if (!all.length) return null;
+    let left = all.filter((x) => !used.has(x.img)); if (!left.length) { used.clear(); left = all; }
+    const it = pick(left); used.add(it.img);
+    const same = shuffle(all.filter((x) => x !== it && x.g === it.g)), other = shuffle(all.filter((x) => x !== it && x.g !== it.g));
+    const opts = shuffle([it, ...[...same, ...other].slice(0, 3)]).map((x) => disp(x.a));
+    return { img: it.img, a: disp(it.a), opts, ci: opts.indexOf(disp(it.a)), mode: pick(WH_MODES), fx: 25 + Math.round(Math.random() * 50), fy: 25 + Math.round(Math.random() * 50), order: shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8]), cr: it.cr || "", src: it.src || "" };
+  }
+  // الصورة عند المرحلة (0 مخفية أكثر شي، 4 مكشوفة). full = اكشفها كلها
+  function wherePic(r, stage, full) {
+    const s = full ? 4 : Math.max(0, Math.min(4, stage));
+    const img = h("img", { src: r.img, alt: full ? r.a : "صورة مكان مخفية", draggable: "false", decoding: "async" });
+    const box = h("div", { class: "wh-pic", "data-mode": r.mode });
+    if (r.mode === "zoom") { img.style.transformOrigin = r.fx + "% " + r.fy + "%"; img.style.transform = "scale(" + WH_ZOOM[s] + ")"; }
+    else if (r.mode === "blur") { img.style.filter = "blur(" + WH_BLUR[s] + "px)"; img.style.transform = "scale(1.08)"; }
+    box.append(img);
+    if (r.mode === "tiles" && !full) {
+      const open = r.order.slice(0, WH_TILES[s]);
+      box.append(h("div", { class: "wh-tiles", "aria-hidden": "true" }, [...Array(9).keys()].map((i) => h("i", { class: open.includes(i) ? "open" : "" }))));
+    }
+    if (full && r.cr) box.append(h("a", { class: "wh-credit", href: r.src || "#", target: "_blank", rel: "noopener" }, "📷 " + r.cr));
+    box.append(h("span", { class: "wh-mode" }, { zoom: "🔍 تقريب", blur: "🌫️ تغبيش", tiles: "🧩 مربعات" }[r.mode]));
+    return box;
+  }
+  const whereMeter = (stage) => h("div", { class: "wh-meter", "aria-label": "النقاط الحين " + WH_PTS[stage] }, WH_PTS.map((p, i) => h("span", { class: i === stage ? "on" : i < stage ? "gone" : "" }, p)));
+
+  function startWhere() {
+    G.noTeams = false;
+    const used = new Set(), n = S.teams.length, total = Math.max(6, n * 3);
+    const st = { round: 0, team: 0, stage: 0, r: null, wrong: [], phase: "q", msg: null };
+    let timer = null;
+    function deal() { st.r = whereDeal(used); st.stage = 0; st.wrong = []; st.phase = "q"; st.team = st.round % n; }
+    function render() {
+      if (timer) { timer.stop(); timer = null; }
+      setTurn(st.phase === "q" ? st.team : null);
+      const b = body(); b.innerHTML = "";
+      if (!st.r) { b.append(h("p", { class: "notice" }, "الصور ما وصلت. جرّبوا بعدين.")); return; }
+      const side = h("div", { class: "wh-side" });
+      side.append(h("div", { class: "turn-bar" }, st.phase === "q" ? turnPill(st.team) : h("span", {}), h("span", { class: "muted", style: "font-weight:600" }, "الصورة " + (st.round + 1) + " من " + total)), whereMeter(st.stage));
+      if (st.phase === "q") {
+        side.append(h("p", { class: "q-text", style: "margin:0" }, "وين هذا المكان؟"));
+        const mc = { q: "وين هذا المكان؟", opts: st.r.opts, ci: st.r.ci, a: st.r.a };
+        const box = mcBlock(mc, (i, btn) => answer(i, btn));
+        st.wrong.forEach((i) => { const x = box.children[i]; if (x) { x.disabled = true; x.classList.add("wrong"); } });
+        timer = makeTimer(15, { onEnd: () => more() });
+        side.append(box, h("div", { class: "q-row split" }, timer.el,
+          st.stage < 4 ? h("button", { class: "btn btn-soft", type: "button", onclick: () => more() }, "اكشف أكثر (" + WH_PTS[st.stage + 1] + ")") : null));
+        timer.start();
+      } else {
+        side.append(h("div", { class: "q-answer" }, h("small", {}, "المكان"), st.r.a), h("div", { class: "notice", style: `--c:${st.msg.c}` }, st.msg.t),
+          h("button", { class: "btn btn-gold", type: "button", "data-go": true, onclick: next }, st.round + 1 >= total ? "شوف النتيجة" : "الصورة الجاية"));
+      }
+      b.append(h("div", { class: "wh-layout" }, wherePic(st.r, st.stage, st.phase !== "q"), side));
+      const go = b.querySelector("[data-go]"); if (go) go.focus({ preventScroll: true });
+    }
+    function more() { if (st.phase !== "q") return; if (st.stage < 4) { st.stage++; sfx.click(); render(); } else { st.wrong.push(-1); pass(); } }
+    function pass() {
+      // الدور ينتقل للفريق الجاي، ولو ما بقى إلا الصح نكشف
+      st.team = (st.team + 1) % n;
+      if (st.wrong.filter((i) => i >= 0).length >= st.r.opts.length - 1 || st.wrong.length >= n * 5) { st.msg = { t: "محد عرفها.", c: "var(--coral)" }; st.phase = "end"; }
+      render();
+    }
+    function answer(i) {
+      if (st.phase !== "q") return;
+      if (i === st.r.ci) { const p = WH_PTS[st.stage]; addScore(st.team, p); sfx.good(); st.msg = { t: S.teams[st.team].name + " عرفوها! +" + p, c: tc(st.team) }; st.phase = "end"; render(); return; }
+      sfx.bad(); st.wrong.push(i); toast("غلط! الدور على " + S.teams[(st.team + 1) % n].name);
+      if (st.stage < 4) st.stage++;
+      pass();
+    }
+    function next() { st.round++; if (st.round >= total) return showResults(); deal(); render(); }
+    G.cleanup = () => { if (timer) timer.stop(); };
+    deal(); render();
   }
 
   /* ---------- ركّز معي: قصة ثم 3 أسئلة (مشتركة مع الغرفة) ---------- */
@@ -2538,5 +2619,5 @@
   renderSound(); heroHex(); renderTeams(); renderCats(); renderGames(); renderScreens(); renderScores();
 
   /* shared with online.js */
-  window.J = { TTS, ttsText, SKETCH, drawWords, wordShow, wordHit, wordNear, SHOP, ITEM, shopPrice, announce, h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, renderMinis, MIX_PLAN, MIX_PTS, mixLvl, mixTrack, storyDeal, storyBuild, storyGrade, storyPts, storyText, storyQ, storyReview, STORY_READ, MAP, ODD_TWIST, oddDeal, oddHint, oddGrade, oddCards, oddVerdict, SPLIT_ADD, SPLIT_BET, SPLIT_FIN, SPLIT_Q, SPLIT_TALK, SPLIT_FTALK, splitBase, splitGrade, splitFinal, splitPair, splitRep, splitGrudge, splitPotEl, splitVs, splitChoice, splitBetOpts, splitBets, splitBetRes, splitCards, splitAt, splitVerdict, splitFx, splitBoard, plusTxt, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
+  window.J = { TTS, ttsText, WH_PTS, whereDeal, wherePic, whereMeter, SKETCH, drawWords, wordShow, wordHit, wordNear, SHOP, ITEM, shopPrice, announce, h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, renderMinis, MIX_PLAN, MIX_PTS, mixLvl, mixTrack, storyDeal, storyBuild, storyGrade, storyPts, storyText, storyQ, storyReview, STORY_READ, MAP, ODD_TWIST, oddDeal, oddHint, oddGrade, oddCards, oddVerdict, SPLIT_ADD, SPLIT_BET, SPLIT_FIN, SPLIT_Q, SPLIT_TALK, SPLIT_FTALK, splitBase, splitGrade, splitFinal, splitPair, splitRep, splitGrudge, splitPotEl, splitVs, splitChoice, splitBetOpts, splitBets, splitBetRes, splitCards, splitAt, splitVerdict, splitFx, splitBoard, plusTxt, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
 })();

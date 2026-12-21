@@ -536,7 +536,7 @@
   const gameName = (id) => (OGAMES.find((x) => x.id === id) || {}).name || "";
   const SERIES_GAMES = ["board", "ten", "hex", "bomb", "ladder", "survive", "pyramid", "map"];
   // every pickable round of the challenge: "g:<game>" (category games, room games) and "m:<quick challenge>"
-  const chalKeys = () => [...SERIES_GAMES.map((id) => "g:" + id), "g:move", "g:fib", "g:rank", "g:case", "g:about", "g:draw", "g:story", "g:odd", "g:split", ...window.MINI.LIST.map((x) => "m:" + x.id)];
+  const chalKeys = () => [...SERIES_GAMES.map((id) => "g:" + id), "g:move", "g:fib", "g:rank", "g:case", "g:about", "g:draw", "g:where", "g:story", "g:odd", "g:split", ...window.MINI.LIST.map((x) => "m:" + x.id)];
 
   // الصفحة الرئيسية: بطاقات ألعاب الغرفة، تفتح الغرفة
   (function renderRoomGames() {
@@ -1009,7 +1009,7 @@
     const group = (label, keys, hint) => h("div", { class: "field" }, h("label", {}, label), hint ? h("span", { class: "cd-hint" }, hint) : null, h("div", { class: "chips" }, keys.map((k) => chip(k[0], k[1]))));
     const catKeys = ["board", "ten", "hex", "bomb", "ladder", "survive", "pyramid", "map"].map((id) => ["g:" + id, id === "hex" ? "فريقين بس" : ""]);
     const miniKeys = window.MINI.LIST.map((m) => ["m:" + m.id]);
-    const NOCAT = ["g:move", "g:fib", "g:rank", "g:case", "g:about", "g:draw", "g:draw", "g:story", "g:odd", "g:split"];
+    const NOCAT = ["g:move", "g:fib", "g:rank", "g:case", "g:about", "g:draw", "g:where", "g:draw", "g:story", "g:odd", "g:split"];
     const usesCats = pick.some((k) => k.startsWith("g:") && !NOCAT.includes(k));
     const noCats = usesCats && !(V.cats || []).length;
     const dice = () => {
@@ -1970,6 +1970,65 @@
     if (g.feed.length) side.append(h("ul", { class: "dw-feed", "aria-live": "polite" }, g.feed.slice().reverse().map((f) => h("li", { class: f.ok ? "ok" : f.near ? "near" : "" }, f.n + ": " + (f.ok ? "عرفها ✓ +" + f.pts : f.near ? "قريب 🔥" : f.t)))));
     wrap.append(h("div", { class: "dw-play" }, board.el, side));
     if (isOwner() && g.stage === "draw") wrap.append(h("button", { class: "btn btn-soft btn-sm", type: "button", style: "justify-self:start", onclick: () => send({ k: "dwskip" }) }, "اكشف الكلمة"));
+    b.append(wrap, ownerBar());
+  };
+
+  /* ---------- وين هذا؟ (الغرفة): الصورة تنكشف عند الكل، وكل فريق له محاولة وحدة ---------- */
+  const WH_STEP = 6000, WH_ROUNDS = 8;
+  MAKERS.where = function () {
+    const g = { id: "where", stage: "intro", round: 0, total: WH_ROUNDS, cur: null, endsAt: null, turnTeam: null };
+    R.game = g;
+    const used = new Set();
+    let ci = -1;
+    function round() {
+      clearTimers();
+      const r = J.whereDeal(used); if (!r) return finish();
+      ci = r.ci; g.round++;
+      g.cur = { img: r.img, opts: r.opts, mode: r.mode, fx: r.fx, fy: r.fy, order: r.order, cr: r.cr, src: r.src, a: null, ci: null, st: 0, locked: [], wrong: [], picks: {}, phase: "ask", winner: null, by: null, ans: r.a };
+      g.stage = "play"; g.endsAt = Date.now() + WH_STEP * 5;
+      for (let s = 1; s <= 4; s++) later(WH_STEP * s, () => { if (g.cur && g.cur.phase === "ask") { g.cur.st = s; broadcast(); } });
+      later(WH_STEP * 5, () => done(null));
+      broadcast();
+    }
+    function done(t) {
+      const c = g.cur; if (!c || c.phase !== "ask") return; clearTimers();
+      c.phase = "reveal"; c.winner = t; c.a = c.ans; c.ci = ci; g.endsAt = null; broadcast();
+    }
+    return {
+      strip(sg) { if (sg.cur && sg.cur.phase === "ask") { delete sg.cur.ans; } },
+      act(p, a) {
+        const owner = p === R.owner, t = teamOf(p), c = g.cur;
+        if (a.k === "whnext" && owner && (g.stage === "intro" || (c && c.phase === "reveal"))) { if (g.round >= g.total) finish(); else round(); }
+        else if (a.k === "whans" && c && c.phase === "ask" && inGame(t) && !c.locked.includes(t) && typeof a.i === "number" && c.opts[a.i] != null) {
+          c.picks[p] = a.i;
+          if (a.i === ci) { const pts = J.WH_PTS[c.st]; addScore(t, pts); c.by = pname(p); c.pts = pts; done(t); }
+          else { c.locked.push(t); if (!c.wrong.includes(a.i)) c.wrong.push(a.i); if (c.locked.length >= R.teamCount) done(null); else broadcast(); }
+        } else if (a.k === "whskip" && owner && c && c.phase === "ask") done(null);
+      }
+    };
+  };
+  VIEWS.where = function (b, g) {
+    const wrap = h("div", { class: "rg-wrap" });
+    if (g.stage === "intro") {
+      wrap.append(introPanel({ id: "where", name: "وين هذا؟" }, ["تطلع صورة مكان مشهور مخفية: مقرّبة، أو مغبّشة، أو مغطاة بمربعات.", "كل 6 ثواني تنكشف أكثر، والنقاط تنزل: 500، 400، 300، 200، 100.", "كل فريق له محاولة وحدة. أول فريق يعرف ياخذ النقاط."], "ابدأ أول صورة", "whnext"));
+      return b.append(wrap, ownerBar());
+    }
+    const c = g.cur, mt = myTeam(), can = c.phase === "ask" && inGame(mt) && !c.locked.includes(mt);
+    const side = h("div", { class: "wh-side" }, timerLine("الصورة " + g.round + " من " + g.total, c.phase === "ask" ? g.left : null), J.whereMeter(c.st));
+    side.append(h("p", { class: "q-text", style: "margin:0" }, "وين هذا المكان؟"));
+    side.append(h("div", { class: "opts" }, c.opts.map((o, i) => {
+      let cls = "opt";
+      if (c.phase === "reveal" && i === c.ci) cls += " correct"; else if (c.wrong.includes(i)) cls += " wrong";
+      if (c.picks[pid] === i) cls += " mine";
+      return h("button", { class: cls, type: "button", disabled: !can || c.wrong.includes(i) || null, onclick: () => send({ k: "whans", i }) }, o);
+    })));
+    if (c.phase === "ask") side.append(h("p", { class: "feed" }, !inGame(mt) ? "تتفرج على هالصورة" : c.locked.includes(mt) ? "غلطتوا، استنوا الباقين" : "لكل فريق محاولة وحدة. بدري = نقاط أكثر."));
+    else {
+      side.append(h("p", { class: "feed" + (c.winner === mt ? " ok" : " bad") }, c.winner != null ? tName(c.winner) + " عرفوها" + (c.by ? " (" + c.by + ")" : "") + " +" + c.pts : "محد عرفها. هذا " + c.a));
+      side.append(isOwner() ? h("button", { class: "btn btn-gold", type: "button", onclick: () => send({ k: "whnext" }) }, g.round >= g.total ? "شوف النتيجة" : "الصورة الجاية") : h("p", { class: "muted", style: "margin:0" }, "المضيف يكمل."));
+    }
+    wrap.append(h("div", { class: "wh-layout" }, J.wherePic(c, c.st, c.phase !== "ask"), side));
+    if (isOwner() && c.phase === "ask") wrap.append(h("button", { class: "btn btn-soft btn-sm", type: "button", style: "justify-self:start", onclick: () => send({ k: "whskip" }) }, "اكشف الحين"));
     b.append(wrap, ownerBar());
   };
 

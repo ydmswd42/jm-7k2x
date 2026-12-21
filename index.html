@@ -1220,6 +1220,21 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
 .dw-feed li.ok { background: color-mix(in srgb, var(--good) 18%, var(--surface)); color: var(--good); font-weight: 700; }
 .dw-feed li.near { background: color-mix(in srgb, var(--gold) 20%, var(--surface)); }
 @media (max-width: 760px) { .dw-play { grid-template-columns: 1fr; } .dw-side { justify-items: stretch; } }
+.wh-layout { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.wh-pic { position: relative; overflow: hidden; aspect-ratio: 4 / 3; border-radius: 18px; background: var(--bg-2); border: 1.5px solid var(--line); }
+.wh-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform .7s ease, filter .7s ease; user-select: none; -webkit-user-drag: none; }
+.wh-tiles { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); }
+.wh-tiles i { background: var(--raised); border: 1px solid var(--line); transition: opacity .45s ease; }
+.wh-tiles i.open { opacity: 0; }
+.wh-mode { position: absolute; inset-block-start: 10px; inset-inline-start: 10px; padding: 4px 12px; border-radius: 999px; background: rgb(0 0 0 / .55); color: #fff; font-size: .82rem; font-weight: 700; }
+.wh-side { display: grid; gap: 14px; }
+.wh-meter { display: flex; gap: 6px; }
+.wh-meter span { flex: 1; text-align: center; padding: 6px 0; border-radius: 10px; background: var(--bg-2); font-weight: 800; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.wh-meter span.on { background: var(--gold); color: var(--gold-ink); }
+.wh-meter span.gone { opacity: .4; text-decoration: line-through; }
+.wh-credit { position: absolute; inset-inline: 0; inset-block-end: 0; padding: 6px 12px; background: rgb(0 0 0 / .5); color: #fff; font-size: .72rem; text-decoration: none; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 760px) { .wh-layout { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .wh-pic img, .wh-tiles i { transition: none; } }
 </style>
 </head>
 <body>
@@ -1618,14 +1633,15 @@ window.addEventListener("error", function (e) {
 <script src="q11.js?v=1"></script>
 <script src="icons.js?v=2"></script>
 <script src="screen-data.js?v=2"></script>
-<script src="app.js?v=27"></script>
+<script src="app.js?v=28"></script>
 <script src="minigames.js?v=7"></script>
 <script src="room-data.js?v=2"></script>
 <script src="fib-data.js?v=1"></script>
 <script src="story-data.js?v=3"></script>
 <script src="odd-data.js?v=1"></script>
 <script src="draw-data.js?v=1"></script>
-<script src="online.js?v=28"></script>
+<script src="where-data.js?v=1"></script>
+<script src="online.js?v=29"></script>
 <!-- motion layer: loads last so the games work even if these CDNs are slow -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
