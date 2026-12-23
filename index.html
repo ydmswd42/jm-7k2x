@@ -920,12 +920,6 @@ html[data-look="bloom"] .chal-desert .cd-dunes svg path, html[data-look="bloom"]
 .game-card.ro { cursor: default; }
 .game-card.ro:hover { transform: none; }
 .game-card:disabled { opacity: 1; color: inherit; }
-/* كل لعبة مرة وحدة في الجلسة */
-.game-card.played .art, .game-card.played h3, .game-card.played p, .mini-card.played .mi, .mini-card.played h3, .mini-card.played p { opacity: .5; filter: grayscale(.7); }
-.game-card.played:hover, .mini-card.played:hover { transform: none; }
-.tag.done, .game-card .tag.done { background: var(--gold); color: var(--gold-ink); }
-.cat-chip.played { opacity: .6; }
-.session-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 18px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--surface); color: var(--text); font-weight: 600; }
 
 /* ===== الشكل الثالث: «النخلة» ===== */
 .hero-palm { display: none; }
@@ -1391,7 +1385,6 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
             <div><span class="step">شاشة وحدة · الخطوة 3 من 3</span><h2>اختاروا اللعبة</h2><p>اضغطوا أي لعبة وتبدأ على طول. النقاط تكمّل من لعبة للثانية، وفايز كل لعبة ياخذ 🪙 يصرفه في السوق.</p></div>
             <div class="q-row"><button class="btn btn-soft mix-cta" type="button" id="openShop"><span aria-hidden="true">🛒</span> السوق</button><button class="btn btn-gold mix-cta" type="button" id="startMix"><span aria-hidden="true">⚡</span> الخلطة: أسئلة وتحديات منوّعة</button></div>
           </div>
-          <div id="sessionBar"></div>
           <div class="games" id="gamesList"></div>
         </div>
       </div>
