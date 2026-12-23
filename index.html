@@ -1236,6 +1236,7 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
 @media (max-width: 760px) { .wh-layout { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .wh-pic img, .wh-tiles i { transition: none; } }
 </style>
+<link rel="stylesheet" href="boss.css?v=1">
 </head>
 <body>
 <canvas id="sky" aria-hidden="true" hidden></canvas>
@@ -1312,7 +1313,7 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
               </a>
             </div>
             <div class="hero-facts">
-              <div><b class="num count" data-to="16">16</b><span>لعبة</span></div>
+              <div><b class="num count" data-to="17">17</b><span>لعبة</span></div>
               <div><b class="num count" id="factQuick" data-to="14">14</b><span>تحدي سريع</span></div>
               <div><b class="num count" id="factCats" data-to="51">51</b><span>قسم أسئلة</span></div>
               <div><b class="num count" id="factQs" data-to="2000" data-plus="1">+2000</b><span>سؤال</span></div>
@@ -1385,6 +1386,7 @@ button.odd-card:hover:not(:disabled) { border-color: var(--gold); transform: tra
             <div><span class="step">شاشة وحدة · الخطوة 3 من 3</span><h2>اختاروا اللعبة</h2><p>اضغطوا أي لعبة وتبدأ على طول. النقاط تكمّل من لعبة للثانية، وفايز كل لعبة ياخذ 🪙 يصرفه في السوق.</p></div>
             <div class="q-row"><button class="btn btn-soft mix-cta" type="button" id="openShop"><span aria-hidden="true">🛒</span> السوق</button><button class="btn btn-gold mix-cta" type="button" id="startMix"><span aria-hidden="true">⚡</span> الخلطة: أسئلة وتحديات منوّعة</button></div>
           </div>
+          <div id="bossBanner"></div>
           <div class="games" id="gamesList"></div>
         </div>
       </div>
@@ -1632,7 +1634,7 @@ window.addEventListener("error", function (e) {
 <script src="q10.js?v=6"></script>
 <script src="q11.js?v=1"></script>
 <script src="icons.js?v=2"></script>
-<script src="screen-data.js?v=2"></script>
+<script src="screen-data.js?v=3"></script>
 <script src="app.js?v=29"></script>
 <script src="minigames.js?v=7"></script>
 <script src="room-data.js?v=2"></script>
@@ -1641,6 +1643,7 @@ window.addEventListener("error", function (e) {
 <script src="odd-data.js?v=1"></script>
 <script src="draw-data.js?v=1"></script>
 <script src="where-data.js?v=1"></script>
+<script src="boss.js?v=1"></script>
 <script src="online.js?v=30"></script>
 <!-- motion layer: loads last so the games work even if these CDNs are slow -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>

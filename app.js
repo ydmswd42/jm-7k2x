@@ -850,7 +850,7 @@
   let G = {};
   const body = () => $("#stageBody");
   // ألعاب الأفراد (القنبلة، مين الدخيل، تقاسم ولا تخون) ما تحتاج أسماء فرق
-  const SOLO_GAMES = ["bomb", "odd", "split"];
+  const SOLO_GAMES = ["bomb", "odd", "split", "boss"];
   function namesMissing() {
     const miss = S.teams.map((t, i) => i).filter((i) => !(S.teams[i].name || "").trim());
     if (!miss.length) return false;
@@ -865,9 +865,9 @@
   function openGame(g) {
     if (!SOLO_GAMES.includes(g.id) && namesMissing()) return;
     sfx.click();
-    G = { def: g }; armFx();
+    G = { def: g }; if (g.id !== "boss") armFx(); // الوحش تعاون: أغراض الفرق تبقى للعبة الجاية
     const st = $("#stage");
-    st.style.setProperty("--c", g.c);
+    st.style.setProperty("--c", g.c); st.dataset.game = g.id;
     $("#stageTitle").textContent = g.name;
     st.hidden = false; st.scrollTop = 0;
     document.body.style.overflow = "hidden";
@@ -2624,5 +2624,5 @@
   renderSound(); heroHex(); renderTeams(); renderCats(); renderGames(); renderScreens(); renderScores();
 
   /* shared with online.js */
-  window.J = { freshPick, TTS, ttsText, WH_PTS, whereDeal, wherePic, whereMeter, SKETCH, drawWords, wordShow, wordHit, wordNear, SHOP, ITEM, shopPrice, announce, h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, renderMinis, MIX_PLAN, MIX_PTS, mixLvl, mixTrack, storyDeal, storyBuild, storyGrade, storyPts, storyText, storyQ, storyReview, STORY_READ, MAP, ODD_TWIST, oddDeal, oddHint, oddGrade, oddCards, oddVerdict, SPLIT_ADD, SPLIT_BET, SPLIT_FIN, SPLIT_Q, SPLIT_TALK, SPLIT_FTALK, splitBase, splitGrade, splitFinal, splitPair, splitRep, splitGrudge, splitPotEl, splitVs, splitChoice, splitBetOpts, splitBets, splitBetRes, splitCards, splitAt, splitVerdict, splitFx, splitBoard, plusTxt, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
+  window.J = { openGame, exitGame, game: () => G, stage: body, freshPick, TTS, ttsText, WH_PTS, whereDeal, wherePic, whereMeter, SKETCH, drawWords, wordShow, wordHit, wordNear, SHOP, ITEM, shopPrice, announce, h, shuffle, pick, norm, store, sfx, ctx, toast, ICON, ART, hexLayout, confetti, tc, catName, selectedIds, drawMC, letterMC, promptPool, makeTimer, mcBlock, bombSettings, BOMB_DUR, mathMC, equationQ, latin, svStage, svSecs, svQ, SV_STAGES, pyQ, pyramidEl, catPicker, renderMinis, MIX_PLAN, MIX_PTS, mixLvl, mixTrack, storyDeal, storyBuild, storyGrade, storyPts, storyText, storyQ, storyReview, STORY_READ, MAP, ODD_TWIST, oddDeal, oddHint, oddGrade, oddCards, oddVerdict, SPLIT_ADD, SPLIT_BET, SPLIT_FIN, SPLIT_Q, SPLIT_TALK, SPLIT_FTALK, splitBase, splitGrade, splitFinal, splitPair, splitRep, splitGrudge, splitPotEl, splitVs, splitChoice, splitBetOpts, splitBets, splitBetRes, splitCards, splitAt, splitVerdict, splitFx, splitBoard, plusTxt, GAMES: GAMES.map((g) => ({ id: g.id, name: g.name, c: g.c })), sound: () => S.sound };
 })();
