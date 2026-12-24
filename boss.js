@@ -12,32 +12,26 @@
     <g class="bm-mane">${leaf(152, 300, -72, 1.15)}${leaf(140, 350, -84, 1.25)}${leaf(168, 252, -58, 1.05)}${leaf(196, 210, -42, .95)}${leaf(138, 402, -92, 1.2)}</g>
     <path class="bm-horn" d="M204 204 C142 170 104 104 132 18 C142 84 184 136 262 160 Z"/>
     <path class="bm-ring" d="M130 88 L149 78 M146 122 L170 106 M172 154 L198 132 M203 180 L226 151"/>`;
-  const eye = `
-    <ellipse class="bm-socket" cx="232" cy="268" rx="50" ry="42"/>
-    <ellipse class="bm-white" cx="232" cy="270" rx="41" ry="34"/>
-    <g class="bm-pupil"><ellipse cx="240" cy="272" rx="17" ry="24" class="bm-iris"/><ellipse cx="240" cy="272" rx="6" ry="20" class="bm-dark"/><circle cx="246" cy="261" r="5" fill="#fff"/></g>
-    <path class="bm-lid" d="M186 268 C190 222 274 222 280 268 C262 252 206 252 186 268Z"/>
-    <path class="bm-brow" d="M176 236 C200 212 244 214 284 240 L278 256 C244 236 206 234 180 250Z"/>
-    <path class="bm-x" d="M208 250 L256 292 M256 250 L208 292"/>`;
-  const tooth = (x, y, d) => `<path class="bm-tooth" d="M${x - 11} ${y} L${x + 11} ${y} L${x} ${y + d}Z"/>`;
+  // بدون وجه: بدنه منقوش بصفوف سدو، ولون النقشة يبيّن مزاجه
+  const row = (n, f) => [...Array(n).keys()].map(f).join("");
+  const zig = (y) => `<path class="ln" d="M90 ${y}${row(15, () => " l14 -20 14 20")}"/>`;
+  const SADU = `<path class="ln" d="M90 252 H510 M90 262 H510"/>${zig(292)}
+    <path class="ln" d="M90 304 H510"/><path class="fl" d="${row(9, (i) => `M${92 + i * 52} 340 l26 -26 26 26 -26 26z `)}"/><path class="in" d="${row(9, (i) => `M${106 + i * 52} 340 l12 -12 12 12 -12 12z `)}"/>
+    <path class="ln" d="M90 376 H510"/>${zig(408)}<path class="ln" d="M90 420 H510 M90 430 H510"/>
+    <path class="fl" d="${row(15, (i) => `M${90 + i * 28} 462 l14 -22 14 22z `)}"/>`;
   let artN = 0;
   function art() {
     const u = "bm" + ++artN; // تدرجات لكل رسمة لحالها عشان ألوان المستويات ما تختلط
     return `<svg class="bm" style="--fb:url(#${u}b);--fh:url(#${u}h)" viewBox="0 0 600 470" aria-hidden="true">
       <defs><linearGradient id="${u}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="bm-g1"/><stop offset="1" class="bm-g2"/></linearGradient>
-      <linearGradient id="${u}h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6de"/><stop offset="1" stop-color="#d9b878"/></linearGradient></defs>
+      <linearGradient id="${u}h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6de"/><stop offset="1" stop-color="#d9b878"/></linearGradient>
+      <clipPath id="${u}c"><path d="M112 470 C98 340 140 196 236 160 C274 146 326 146 364 160 C460 196 502 340 488 470Z"/></clipPath></defs>
       <g class="bm-all">
         <g>${half}</g><g transform="translate(600 0) scale(-1 1)">${half}</g>
         <path class="bm-body" d="M112 470 C98 340 140 196 236 160 C274 146 326 146 364 160 C460 196 502 340 488 470Z"/>
         <path class="bm-shade" d="M300 150 C326 148 346 153 364 160 C460 196 502 340 488 470 L430 470 C448 340 416 210 300 150Z"/>
-        <g class="bm-star" transform="translate(300 206)"><rect x="-19" y="-19" width="38" height="38"/><rect x="-19" y="-19" width="38" height="38" transform="rotate(45)"/><circle r="8"/></g>
-        <g class="bm-face"><g>${eye}</g><g transform="translate(600 0) scale(-1 1)">${eye}</g>
-          <path class="bm-nose" d="M282 308 q8 -8 14 2 M318 308 q-8 -8 -14 2"/>
-          <g class="m-grin"><path class="bm-mouth" d="M206 334 C250 356 350 356 394 334 C380 392 220 392 206 334Z"/>${tooth(236, 346, 22)}${tooth(364, 346, 22)}${tooth(272, 350, 13)}${tooth(328, 350, 13)}</g>
-          <g class="m-roar"><path class="bm-mouth" d="M196 340 C240 312 360 312 404 340 C416 430 350 448 300 448 C250 448 184 430 196 340Z"/><path class="bm-tongue" d="M246 430 C262 396 338 396 354 430 C338 446 262 446 246 430Z"/>${tooth(226, 326, 34)}${tooth(374, 326, 34)}${tooth(268, 319, 20)}${tooth(332, 319, 20)}${tooth(300, 317, 16)}</g>
-          <path class="m-hurt bm-line" d="M222 372 q20 -26 39 0 t39 0 t39 0 t39 0"/>
-        </g>
-        <g class="bm-sadu"><path d="M118 440 l17 -20 17 20 17 -20 17 20 17 -20 17 20 17 -20 17 20 17 -20 17 20 17 -20 17 20 17 -20 17 20 17 -20 17 20 17 -20 17 20 17 -20 17 20 17 -20 9 11"/><path d="M116 452 H486"/></g>
+        <g class="bm-star" transform="translate(300 206)"><rect x="-19" y="-19" width="38" height="38"/><rect x="-19" y="-19" width="38" height="38" transform="rotate(45)"/></g>
+        <g class="bm-sadu" clip-path="url(#${u}c)">${SADU}</g>
       </g></svg>`;
   }
   const claws = (x) => `<g transform="translate(${x} 0)"><path class="bm-paw" d="M0 60 C-4 26 10 14 22 26 C28 8 48 8 52 26 C64 12 82 26 78 60Z"/><path class="bm-claw" d="M8 56 l7 22 9 -20z M32 58 l7 24 9 -24z M56 58 l8 22 7 -24z"/></g>`;
@@ -91,7 +85,7 @@
     block: ["درعكم ما بيدوم!"],
     final: ["مستحيل... ما تقدرون!"],
     dead: ["بـ... برجع لكم أقوى..."],
-    win: ["قلت لكم! محد يغلبني 😈"]
+    win: ["قلت لكم! محد يغلبني 🔥"]
   };
   const say = (k) => pick(SAY[k]);
   // رقم الوحش لكل تحدي: [هادي، معصّب، هايج]
@@ -199,7 +193,7 @@
     const seg = (label, val, list, fn) => h("div", { class: "field" }, h("label", {}, label), h("div", { class: "chips" }, list.map(([v, t, off]) => h("button", { class: "cat-chip", type: "button", "aria-pressed": v === val ? "true" : "false", disabled: off || !o.onCfg || null, onclick: () => fn(v) }, t))));
     return h("div", { class: "panel bs-intro" },
       h("h2", { class: "big-msg" }, "كلكم ضد الوحش"),
-      h("ul", { class: "bs-rules" }, h("li", {}, "⚔️ كل جولة لعبة من ألعاب جَمعة. فزتوا؟ تضربونه 100، ولو أبدعتوا 200."), h("li", {}, "💔 خسرتوا؟ يروح قلب من قلوبكم المشتركة."), h("li", {}, "🪙 كل ضربة تعطيكم كوين للدرع والقلوب بين الجولات."), h("li", {}, "👹 كل ما ضعف عصّب وصعّبها عليكم.")),
+      h("ul", { class: "bs-rules" }, h("li", {}, "⚔️ كل جولة لعبة من ألعاب جَمعة. فزتوا؟ تضربونه 100، ولو أبدعتوا 200."), h("li", {}, "💔 خسرتوا؟ يروح قلب من قلوبكم المشتركة."), h("li", {}, "🪙 كل ضربة تعطيكم كوين للدرع والقلوب بين الجولات."), h("li", {}, "🔥 كل ما ضعف عصّب وصعّبها عليكم.")),
       o.rule ? h("p", { class: "muted", style: "margin:0" }, o.rule) : null,
       seg("الوحش", cfg.lv, [1, 2, 3].map((l) => [l, l > cfg.max ? "🔒 " + NAMES[l] : NAMES[l], l > cfg.max]), (lv) => o.onCfg({ lv })),
       seg("قلوبكم", cfg.hearts, [[7, "7 · سهل"], [5, "5 · عادي"], [3, "3 · صعب"]], (hearts) => o.onCfg({ hearts })),

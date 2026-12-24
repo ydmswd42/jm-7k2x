@@ -1,5 +1,5 @@
 /* الوحش: ساحة ليل بنفس أقواس الموقع ونقشه، وألوانها تتبع الشكل المختار */
-:root { --bs1: #0f2c21; --bs2: #1f5f45; --bs-d1: #c79a55; --bs-d2: #f3e3bd; --bs-ln: #e2b866; --bm1: #d98a4e; --bm2: #8f3f28; --bm-leaf: #2f7d59; --bm-eye: #f2b632; }
+:root { --bs1: #0f2c21; --bs2: #1f5f45; --bs-d1: #c79a55; --bs-d2: #f3e3bd; --bs-ln: #e2b866; --bm1: #d98a4e; --bm2: #8f3f28; --bm-leaf: #2f7d59; }
 html[data-look="bloom"] { --bs1: #3a1028; --bs2: #8f2b55; --bs-d1: #e79ab6; --bs-d2: #ffe6ee; --bs-ln: #ffc4d6; --bm-leaf: #c03a6c; }
 html[data-look="palm"] { --bs1: #0a2f38; --bs2: #0e6b62; --bs-d1: #dcae52; --bs-d2: #fbeecb; --bs-ln: #f0c766; --bm-leaf: #16907f; }
 #stage[data-game="boss"] .mini-scores { display: none; }
@@ -7,8 +7,8 @@ html[data-look="palm"] { --bs1: #0a2f38; --bs2: #0e6b62; --bs-d1: #dcae52; --bs-
 .bs-arena, .bs-banner { position: relative; isolation: isolate; overflow: hidden; border-radius: 28px; border: 2px solid var(--brass); background: radial-gradient(90% 90% at 50% 30%, var(--bs2), var(--bs1) 78%); color: #fff6e2; box-shadow: 0 24px 50px -30px var(--bs1); }
 .bs-arena { height: clamp(340px, 52vw, 440px); transition: height .4s ease; }
 .bs-arena.small { height: clamp(210px, 32vw, 260px); } .bs-arena.small .moon { display: none; } .bs-arena.small .bs-mon { bottom: 9%; height: 66%; }
-.bs-arena.lv2 { --bm1: #5d8794; --bm2: #24404f; --bm-eye: #ffd55e; --bm-leaf: #b98a3a; }
-.bs-arena.lv3 { --bm1: #4b3550; --bm2: #1a1022; --bm-eye: #ff6b3d; --bm-leaf: #a33a2f; }
+.bs-arena.lv2 { --bm1: #5d8794; --bm2: #24404f; --bm-leaf: #b98a3a; }
+.bs-arena.lv3 { --bm1: #4b3550; --bm2: #1a1022; --bm-leaf: #a33a2f; }
 .bs-bg, .bs-bg svg, .bs-mon, .bs-fr { position: absolute; }
 .bs-bg, .bs-bg svg { inset: 0; width: 100%; height: 100%; }
 .bs-sky .arch { fill: none; stroke: var(--bs-ln); stroke-width: 3; opacity: .55; } .bs-sky .arch.in { stroke-width: 1.4; opacity: .4; }
@@ -20,24 +20,14 @@ html[data-look="palm"] { --bs1: #0a2f38; --bs2: #0e6b62; --bs-d1: #dcae52; --bs-
 .bm-g1 { stop-color: var(--bm1); } .bm-g2 { stop-color: var(--bm2); }
 .bm-body { fill: var(--fb); } .bm-shade { fill: #000; opacity: .12; } .bm-mane { fill: var(--bm-leaf); stroke: #0003; stroke-width: 2; }
 .bm-horn { fill: var(--fh); } .bm-ring { fill: none; stroke: #a07a2c; stroke-width: 6; stroke-linecap: round; }
-.bm-star rect { fill: none; stroke: #ffe0a0; stroke-width: 4; } .bm-star circle { fill: #ffe0a0; }
-.bm-sadu path { fill: none; stroke: #ffe0a0; stroke-width: 4; opacity: .7; }
-.bm-socket { fill: #0004; } .bm-white { fill: #fff8e6; } .bm-iris { fill: var(--bm-eye); } .bm-dark { fill: #1b120c; }
-.bm-lid, .bm-brow { fill: var(--bm2); } .bm-brow { transform-box: fill-box; transform-origin: 50% 50%; transition: transform .3s; }
-.bm-x { fill: none; stroke: #1b120c; stroke-width: 12; stroke-linecap: round; display: none; }
-.bm-nose, .bm-line { fill: none; stroke: #2a120b; stroke-width: 6; stroke-linecap: round; } .bm-line { stroke-width: 9; }
-.bm-mouth { fill: #2a0f0c; } .bm-tooth { fill: #fff8e6; } .bm-tongue { fill: #c4483a; }
+.bm-star rect { fill: none; stroke: var(--bm-ln); stroke-width: 4; }
+.bm-sadu, .bm-star { --bm-ln: #ffe0a0; transition: opacity .3s; } .bm-sadu { opacity: .85; }
+.bm-sadu .ln { fill: none; stroke: var(--bm-ln); stroke-width: 4; } .bm-sadu .fl { fill: var(--bm-ln); } .bm-sadu .in { fill: var(--bm2); }
 .bm-paw { fill: var(--bm2); } .bm-claw { fill: #fff1cf; }
-.m-roar, .m-hurt { display: none; }
-.bs-arena.md0 .bm-brow { transform: rotate(-9deg) translateY(-7px); }
-.bs-arena.md1 .bm-brow, .bs-banner .bm-brow { transform: rotate(9deg) translateY(5px); } .bs-arena.md1 .bm-lid, .bs-arena.md2 .bm-lid, .bs-banner .bm-lid { display: none; }
-.bs-arena.md2 .bm-brow { transform: rotate(16deg) translateY(10px); } .bs-arena.md2 .bm-white { fill: #ffd9a8; } .bs-arena.md2 .bm-iris { fill: #e5341f; }
+.bs-arena.md1 .bm-sadu, .bs-arena.md1 .bm-star { --bm-ln: #ffc14d; } .bs-arena.md2 .bm-sadu, .bs-arena.md2 .bm-star { --bm-ln: #ff7a3d; animation: bsGlow 1.1s ease-in-out infinite alternate; }
 .bs-arena.md2 { background: radial-gradient(90% 90% at 50% 30%, #8d2f20, var(--bs1) 80%); }
-.a-roar .m-roar, .a-laugh .m-roar, .bs-banner .m-roar { display: inline; } .a-roar .m-grin, .a-laugh .m-grin, .bs-banner .m-grin { display: none; }
-.a-hit .m-hurt, .a-dead .m-hurt { display: inline; } .a-hit .m-grin, .a-dead .m-grin { display: none; }
-.a-dead .bm-x { display: inline; } .a-dead .bm-white, .a-dead .bm-pupil, .a-dead .bm-lid { display: none; } .a-dead .bm-socket { fill: #fff8e6; }
+.a-dead .bm-sadu, .a-dead .bm-star { opacity: .2; animation: none !important; }
 .bs-mon .bm { animation: bsBreath 3.6s ease-in-out infinite; }
-.bs-mon .bm-pupil { animation: bsLook 6s ease-in-out infinite; }
 .a-roar .bs-mon { animation: bsRoar .9s cubic-bezier(.2, 1.5, .4, 1) both; } .a-hit .bs-mon { animation: bsHit .7s both; } .a-laugh .bs-mon { animation: bsLaugh .32s ease-in-out 5; }
 .a-dead .bs-mon { animation: bsDead 2.4s .5s ease-in forwards; } .a-dead .paws { animation: bsGone 1s 1.4s forwards; }
 .a-hit.bs-arena::after { content: ""; position: absolute; inset: 0; z-index: 5; background: #fff; animation: bsFlash .35s both; pointer-events: none; }
@@ -73,7 +63,7 @@ html[data-look="palm"] { --bs1: #0a2f38; --bs2: #0e6b62; --bs-d1: #dcae52; --bs-
   .bs-pitch { width: 100%; padding: 26px 22px; justify-items: center; text-align: center; } .bs-shop { grid-template-columns: 1fr 1fr; } .bs-say { max-width: 58%; font-size: .9rem; padding: 8px 13px; }
 }
 @keyframes bsBreath { 50% { transform: scale(1.015, 1.03); } }
-@keyframes bsLook { 0%, 40%, 100% { transform: none; } 50%, 70% { transform: translateX(-9px); } 80% { transform: translateX(5px); } }
+@keyframes bsGlow { from { opacity: .65; } to { opacity: 1; } }
 @keyframes bsTw { 50% { opacity: .25; } }
 @keyframes bsRoar { 0% { transform: translateY(60%) scale(.8); } 100% { transform: none; } }
 @keyframes bsHit { 0%, 100% { transform: none; } 15% { transform: translateX(-26px) rotate(-4deg); } 35% { transform: translateX(22px) rotate(3deg); } 55% { transform: translateX(-14px); } 75% { transform: translateX(8px); } }
