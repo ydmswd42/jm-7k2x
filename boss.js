@@ -7,37 +7,23 @@
   const DEF = { id: "boss", name: "الوحش", c: "var(--gold)" };
 
   /* ---------- الرسمة ---------- */
-  const leaf = (x, y, r, s) => `<path d="M0 0 C-14 -16 -13 -38 0 -54 C13 -38 14 -16 0 0Z" transform="translate(${x} ${y}) rotate(${r}) scale(${s || 1})"/>`;
-  const half = `
-    <g class="bm-mane">${leaf(152, 300, -72, 1.15)}${leaf(140, 350, -84, 1.25)}${leaf(168, 252, -58, 1.05)}${leaf(196, 210, -42, .95)}${leaf(138, 402, -92, 1.2)}</g>
-    <path class="bm-horn" d="M204 204 C142 170 104 104 132 18 C142 84 184 136 262 160 Z"/>
-    <path class="bm-ring" d="M130 88 L149 78 M146 122 L170 106 M172 154 L198 132 M203 180 L226 151"/>`;
-  // بدون وجه: بدنه منقوش بصفوف سدو، ولون النقشة يبيّن مزاجه
-  const row = (n, f) => [...Array(n).keys()].map(f).join("");
-  const zig = (y) => `<path class="ln" d="M90 ${y}${row(15, () => " l14 -20 14 20")}"/>`;
-  const SADU = `<path class="ln" d="M90 252 H510 M90 262 H510"/>${zig(292)}
-    <path class="ln" d="M90 304 H510"/><path class="fl" d="${row(9, (i) => `M${92 + i * 52} 340 l26 -26 26 26 -26 26z `)}"/><path class="in" d="${row(9, (i) => `M${106 + i * 52} 340 l12 -12 12 12 -12 12z `)}"/>
-    <path class="ln" d="M90 376 H510"/>${zig(408)}<path class="ln" d="M90 420 H510 M90 430 H510"/>
-    <path class="fl" d="${row(15, (i) => `M${90 + i * 28} 462 l14 -22 14 22z `)}"/>`;
-  let artN = 0;
+  const circles = [[400, 560, 74], [470, 500, 66], [528, 430, 60], [556, 350, 54], [540, 272, 48], [486, 216, 43], [420, 198, 38]];
+  const legs = [0, 1, 2].map((i) => `M${330 - i * 20} 640 L${230 - i * 46} ${590 + i * 24} L${190 - i * 50} ${690 + i * 10}`).join(" ");
+  const side = `<path class="sc-leg o" d="${legs}"/><path class="sc-leg" d="${legs}"/>
+    <g class="sc-claw"><path class="sc-arm o" d="M330 600 C230 600 180 560 150 500"/><path class="sc-arm" d="M330 600 C230 600 180 560 150 500"/>
+      <path class="sc-b" d="M150 520 C80 510 50 430 86 350 C96 392 112 410 138 420 C140 380 160 350 190 336 C214 400 210 490 150 520Z"/></g>`;
+  // الوحش عقرب بدون وجه: ذيله ومخالبه تتحرك، ولون نقوشه يبيّن مزاجه
   function art() {
-    const u = "bm" + ++artN; // تدرجات لكل رسمة لحالها عشان ألوان المستويات ما تختلط
-    return `<svg class="bm" style="--fb:url(#${u}b);--fh:url(#${u}h)" viewBox="0 0 600 470" aria-hidden="true">
-      <defs><linearGradient id="${u}b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" class="bm-g1"/><stop offset="1" class="bm-g2"/></linearGradient>
-      <linearGradient id="${u}h" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6de"/><stop offset="1" stop-color="#d9b878"/></linearGradient>
-      <clipPath id="${u}c"><path d="M112 470 C98 340 140 196 236 160 C274 146 326 146 364 160 C460 196 502 340 488 470Z"/></clipPath></defs>
-      <g class="bm-all">
-        <g>${half}</g><g transform="translate(600 0) scale(-1 1)">${half}</g>
-        <path class="bm-body" d="M112 470 C98 340 140 196 236 160 C274 146 326 146 364 160 C460 196 502 340 488 470Z"/>
-        <path class="bm-shade" d="M300 150 C326 148 346 153 364 160 C460 196 502 340 488 470 L430 470 C448 340 416 210 300 150Z"/>
-        <g class="bm-star" transform="translate(300 206)"><rect x="-19" y="-19" width="38" height="38"/><rect x="-19" y="-19" width="38" height="38" transform="rotate(45)"/></g>
-        <g class="bm-sadu" clip-path="url(#${u}c)">${SADU}</g>
-      </g></svg>`;
+    return `<svg class="bm" viewBox="36 134 728 590" aria-hidden="true"><g class="bm-all">
+      ${side}<g transform="translate(800 0) scale(-1 1)">${side}</g>
+      <ellipse class="sc-b" cx="400" cy="660" rx="150" ry="100"/><path class="sc-l" d="M280 620 Q400 566 520 620 M268 650 Q400 596 532 650 M256 682 Q400 628 544 682"/>
+      <g class="sc-tail">${circles.map(([x, y, r], i) => `<circle class="sc-b${i % 2 ? " alt" : ""}" cx="${x}" cy="${y}" r="${r}"/><path class="sc-d" d="M${x} ${y - r * 0.42} l${r * 0.36} ${r * 0.42} ${-r * 0.36} ${r * 0.42} ${-r * 0.36} ${-r * 0.42}z"/>`).join("")}
+        <path class="sc-sting" d="M430 166 C370 150 318 190 306 290 C340 262 384 250 416 236Z"/><circle class="sc-drop" cx="306" cy="306" r="11"/></g>
+    </g></svg>`;
   }
-  const claws = (x) => `<g transform="translate(${x} 0)"><path class="bm-paw" d="M0 60 C-4 26 10 14 22 26 C28 8 48 8 52 26 C64 12 82 26 78 60Z"/><path class="bm-claw" d="M8 56 l7 22 9 -20z M32 58 l7 24 9 -24z M56 58 l8 22 7 -24z"/></g>`;
   // المقدمة: كثبان تطلع قدام الوحش، ونجوم وهلال وراه
   const SKY = `<svg class="bs-sky" viewBox="0 0 1200 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><path class="arch" d="M330 420 V250 C330 110 470 60 600 8 C730 60 870 110 870 250 V420"/><path class="arch in" d="M356 420 V256 C356 130 486 82 600 38 C714 82 844 130 844 256 V420"/><path class="moon" d="M1010 62 a44 44 0 1 0 30 76 a36 36 0 1 1 -30 -76z"/><g class="stars">${[[90, 70], [180, 150], [260, 50], [70, 230], [930, 40], [1130, 190], [980, 220], [1090, 50], [220, 260], [440, 40], [770, 46]].map(([x, y], i) => `<path style="--i:${i}" d="M${x} ${y - 8} l2.4 5.6 5.6 2.4 -5.6 2.4 -2.4 5.6 -2.4 -5.6 -5.6 -2.4 5.6 -2.4z"/>`).join("")}</g></svg>`;
-  const FRONT = `<svg class="bs-front" viewBox="0 0 1200 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path class="d1" d="M0 80 C180 20 300 40 430 66 C560 92 660 88 790 58 C930 26 1060 30 1200 76 V150 H0Z"/><g class="paws">${claws(392)}${claws(730)}</g><path class="d2" d="M0 120 C200 76 380 128 600 116 C820 104 980 70 1200 118 V150 H0Z"/><path class="ln" d="M0 80 C180 20 300 40 430 66 M790 58 C930 26 1060 30 1200 76"/></svg>`;
+  const FRONT = `<svg class="bs-front" viewBox="0 0 1200 150" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path class="d1" d="M0 80 C180 20 300 40 430 66 C560 92 660 88 790 58 C930 26 1060 30 1200 76 V150 H0Z"/><path class="d2" d="M0 120 C200 76 380 128 600 116 C820 104 980 70 1200 118 V150 H0Z"/><path class="ln" d="M0 80 C180 20 300 40 430 66 M790 58 C930 26 1060 30 1200 76"/></svg>`;
 
   /* الساحة: الوحش وشريط دمه وقلوبكم. st: { hp, hearts, maxHearts, coins, lv, shield }
      o.act: idle | roar | hit | laugh | dead | win · o.key: الحركة تشتغل مرة لكل مفتاح · o.dmg يطلع رقم الضربة */
